@@ -22,6 +22,9 @@ Actions.
       <td style="padding: 8px;">
         <img src="https://img.shields.io/badge/Spring%20Boot-3.4.5-brightgreen?style=plastic&logo=spring&logoColor=white" alt="Spring Boot" />
         <img src="https://img.shields.io/badge/Java-21-red?style=plastic&logo=openjdk&logoColor=white" alt="Java" />
+        <img src="https://img.shields.io/badge/Spring%20Data%20JPA-JPA-6DB33F?style=plastic&logo=spring&logoColor=white" alt="Spring Data JPA" />
+        <img src="https://img.shields.io/badge/Hibernate-ORM-59666C?style=plastic&logo=hibernate&logoColor=white" alt="Hibernate" />
+        <img src="https://img.shields.io/badge/Flyway-10.10.0-CC0200?style=plastic&logo=flyway&logoColor=white" alt="Flyway" />
         <img src="https://img.shields.io/badge/PostgreSQL-15.2-blue?style=plastic&logo=postgresql&logoColor=white" alt="PostgreSQL" />
       </td>
     </tr>
@@ -37,9 +40,9 @@ Actions.
     <tr>
       <td style="padding: 8px;"><strong>Infrastructure</strong></td>
       <td style="padding: 8px;">
-        <img src="https://img.shields.io/badge/Docker-28.0.4-blue?logo=docker&logoColor=white" alt="Docker Compose" />
-        <img src="https://img.shields.io/badge/Cloud-Azure-0078D4?logo=microsoftazure&logoColor=white" alt="Azure" />
-        <img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white" alt="GitHub Actions" />
+        <img src="https://img.shields.io/badge/Docker-28.0.4-blue?style=plastic&logo=docker&logoColor=white" alt="Docker Compose" />
+        <img src="https://img.shields.io/badge/Cloud-Azure-0078D4?style=plastic&logo=microsoftazure&logoColor=white" alt="Azure" />
+        <img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?style=plastic&logo=githubactions&logoColor=white" alt="GitHub Actions" />
       </td>
     </tr>
     <tr>
