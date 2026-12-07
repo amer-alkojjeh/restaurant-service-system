@@ -65,7 +65,7 @@ public class CustomUserDetailService implements UserService {
         LOGGER.debug("Find application user by email");
         ApplicationUser applicationUser = userRepository.getUserByEmail(email);
         if (applicationUser != null) return applicationUser;
-        throw new NotFoundException(String.format("Could not find the user with the email address %s", email));
+        throw new NotFoundException("Could not find the requested user.");
     }
 
     @Override
@@ -78,25 +78,25 @@ public class CustomUserDetailService implements UserService {
 
     @Override
     public void registerNewUser(ApplicationUser user)throws ValidationException {
-        LOGGER.debug("Create new user with name: {} {}", user.getFirstName(), user.getLastName());
+        LOGGER.debug("Create new user");
         userValidator.validateRegistration(user);
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         ApplicationUser existedUserWithEmail = userRepository.getUserByEmail(user.getEmail());
         String resultMessage = " cannot be used to register because it's already exists!";
         if (existedUserWithEmail != null){
-            LOGGER.warn("This Email: " + user.getEmail() + resultMessage);
+            LOGGER.warn("User registration rejected because the email is already registered");
             throw new UserExistException("This Email: " + user.getEmail() + resultMessage);
         }
         ApplicationUser existedUserWithSsnr = userRepository.getUserBySsnr(user.getSsnr());
         if (existedUserWithSsnr != null){
-            LOGGER.warn("This Social Security Number: " + user.getSsnr() + resultMessage);
+            LOGGER.warn("User registration rejected because the social security number is already registered");
             throw new UserExistException("This Social Security Number: " + user.getSsnr() + resultMessage);
         }else {
             try {
                 userRepository.save(user);
             } catch (DataIntegrityViolationException e){
-                LOGGER.warn("" + e);
+                LOGGER.warn("User registration failed due to a database constraint violation");
                 throw new UserExistException(e);
             }
         }
@@ -137,7 +137,7 @@ public class CustomUserDetailService implements UserService {
 
     @Override
     public ApplicationUser deleteAsAdminUser(String userToDelete, String adminPerforming) throws NotFoundException, ValidationException {
-        LOGGER.debug("Delete user with email: {}", userToDelete);
+        LOGGER.debug("Delete user account");
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (userToDelete.equals(adminPerforming) || auth.getPrincipal().equals(userToDelete)) {
             throw new ValidationException("You can not delete yourself.");
