@@ -103,6 +103,27 @@ jobs:
             postgres:15.2 psql -h 127.0.0.1 -U migration_test -d restaurant_db \
             -v ON_ERROR_STOP=1 -c "INSERT INTO application_user(admin,blocked,email) VALUES(false,false,'migration-test@example.invalid');"
 
+
+      - name: Simulate an existing database upgrade without data loss
+        env:
+          PGPASSWORD: migration_test
+        run: |
+          docker run --rm --network host -e PGPASSWORD postgres:15.2 \
+            psql -h 127.0.0.1 -U migration_test -d restaurant_db -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE restaurant_legacy;"
+          docker run --rm --network host -e PGPASSWORD postgres:15.2 \
+            psql -h 127.0.0.1 -U migration_test -d restaurant_legacy -v ON_ERROR_STOP=1 \
+            -c "CREATE TABLE bill(id bigint PRIMARY KEY, invoice_id bigint, pdf bytea NOT NULL); INSERT INTO bill(id,invoice_id,pdf) VALUES(1,12345,decode('00','hex'));"
+          docker run --rm --network host \
+            -v "$PWD/backend/src/main/resources/db/migrations:/flyway/sql:ro" \
+            flyway/flyway:10.20 \
+            -url=jdbc:postgresql://127.0.0.1:5432/restaurant_legacy \
+            -user=migration_test -password=migration_test \
+            -baselineOnMigrate=true -baselineVersion=1 -connectRetries=15 migrate
+          docker run --rm --network host -e PGPASSWORD postgres:15.2 \
+            psql -h 127.0.0.1 -U migration_test -d restaurant_legacy -v ON_ERROR_STOP=1 \
+            -c "SELECT id, invoice_id FROM bill WHERE id=1 AND invoice_id=12345;"
+
   container-images:
     name: Container and Compose verification
     runs-on: ubuntu-latest
