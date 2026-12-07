@@ -104,6 +104,47 @@ jobs:
             -v ON_ERROR_STOP=1 -c "INSERT INTO application_user(admin,blocked,email) VALUES(false,false,'migration-test@example.invalid');"
 
 
+      - name: Set up Java 21 for production schema validation
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Package backend without tests
+        working-directory: backend
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+
+      - name: Verify production backend starts against Flyway schema
+        env:
+          JDBC_URL: jdbc:postgresql://127.0.0.1:5432/restaurant_db
+          POSTGRES_USER: migration_test
+          POSTGRES_PASSWORD: migration_test
+          JWT_SECRET: ci-only-secret-that-is-at-least-thirty-two-bytes-long
+          SPRING_PROFILES_ACTIVE: prod
+        run: |
+          java -jar backend/target/backend-0.0.1-SNAPSHOT.jar > /tmp/restaurant-backend-startup.log 2>&1 &
+          application_pid=$!
+          trap 'kill "$application_pid" 2>/dev/null || true' EXIT
+          success=0
+          for attempt in $(seq 1 40); do
+            if ! kill -0 "$application_pid" 2>/dev/null; then
+              echo "Application exited before becoming ready"
+              cat /tmp/restaurant-backend-startup.log
+              exit 1
+            fi
+            if curl --silent --output /dev/null --max-time 2 http://127.0.0.1:8080/; then
+              success=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$success" -ne 1 ]; then
+            echo "Production startup/port readiness verification failed"
+            cat /tmp/restaurant-backend-startup.log
+            exit 1
+          fi
+
       - name: Simulate an existing database upgrade without data loss
         env:
           PGPASSWORD: migration_test
