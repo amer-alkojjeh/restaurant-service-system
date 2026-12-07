@@ -12,7 +12,7 @@
 
       <div *ngIf="reservation" class="form-group">
         <label>Reservation started at:</label>
-        <input type="text" class="form-control" disabled [value]="reservation.startDateTime | date:'medium'">
+        <input type="text" class="form-control" disabled [value]="formatReservationStartTime()">
 
         <br>
 
