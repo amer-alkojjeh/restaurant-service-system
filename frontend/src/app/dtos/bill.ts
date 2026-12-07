@@ -4,7 +4,7 @@ import { Dish } from './dish';
 export class Bill {
   constructor(
     public id: number,
-    public invoiceId: number,
+    public invoiceId: string,
     public pdf: string,
     public totalCost: number,
     public paidAt: Date,
