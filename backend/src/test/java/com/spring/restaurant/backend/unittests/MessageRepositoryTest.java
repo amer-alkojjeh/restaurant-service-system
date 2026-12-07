@@ -25,7 +25,7 @@ public class MessageRepositoryTest implements TestData {
     private MessageRepository messageRepository;
 
     @Test
-    public void givenNothing_whenSaveMessage_thenFindListWithOneElementAndFindMessageById() {
+    public void whenSaveMessage_thenFindPersistedMessageById() {
         Message message = Message.MessageBuilder.aMessage()
             .withTitle(TEST_NEWS_TITLE)
             .withSummary(TEST_NEWS_SUMMARY)
@@ -33,11 +33,12 @@ public class MessageRepositoryTest implements TestData {
             .withPublishedAt(TEST_NEWS_PUBLISHED_AT)
             .build();
 
-        messageRepository.save(message);
+        Message saved = messageRepository.saveAndFlush(message);
 
         assertAll(
-            () -> assertEquals(1, messageRepository.findAll().size()),
-            () -> assertNotNull(messageRepository.findById(message.getId()))
+            () -> assertNotNull(saved.getId()),
+            () -> assertEquals(TEST_NEWS_TITLE,
+                messageRepository.findById(saved.getId()).orElseThrow().getTitle())
         );
     }
 
