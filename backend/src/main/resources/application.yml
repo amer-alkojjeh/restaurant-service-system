@@ -34,7 +34,7 @@ spring:
     enabled: true
     locations: classpath:db/migrations
     baseline-on-migrate: true
-    baseline-version: 0
+    baseline-version: 1
 
 security:
   auth:
