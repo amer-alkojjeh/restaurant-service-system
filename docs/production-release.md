@@ -65,7 +65,7 @@ only when necessary; the same-origin Docker deployment needs no allowance.
 
 - Back up the real database and **test restoring that backup**.
 - Compare the real legacy schema and Flyway history with the baseline.
-  CI generates the previous `master` schema using that version's Hibernate mappings, then tests the baseline and forward migration. This still does not replace testing against a restored copy of the actual production database.
+  CI generates the original pre-Flyway schema using Hibernate mappings from pinned commit `64c5170350afc9830456ea62f5c2b5c30a589d1b`, then tests the baseline and forward migration. Pinning prevents the test from silently changing after `master` advances. This still does not replace testing against a restored copy of the actual production database.
 - Audit existing invoice IDs for duplicates and NULL values before applying
   uniqueness constraints; preserve every historical invoice and purchase.
 - Verify that V2 initializes `invoice_id_seq` above the highest historical invoice.

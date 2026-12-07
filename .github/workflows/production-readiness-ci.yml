@@ -146,10 +146,12 @@ jobs:
             exit 1
           fi
 
-      - name: Check out previous master application for legacy schema generation
+      - name: Check out pinned pre-Flyway application for legacy schema generation
         uses: actions/checkout@v4
         with:
-          ref: master
+          # Original schema-generating revision. A moving master branch would stop
+          # representing the legacy database after the first production merge.
+          ref: 64c5170350afc9830456ea62f5c2b5c30a589d1b
           path: legacy-source
 
       - name: Package previous master application
