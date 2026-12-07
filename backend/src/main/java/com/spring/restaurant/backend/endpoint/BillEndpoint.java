@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
@@ -48,11 +49,13 @@ public class BillEndpoint {
     @ResponseStatus(HttpStatus.OK)
     @PostMapping({"", "/"})
     @Operation(summary = "Buy dishes and allocate an invoice number")
-    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto) {
+    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto,
+                                       @RequestHeader(value = "Idempotency-Key", required = false)
+                                       String idempotencyKey) {
         if (billDto != null) {
             billDto.setInvoiceId(null);
         }
-        return createBill(billDto);
+        return createBill(billDto, idempotencyKey);
     }
 
     /**
@@ -71,16 +74,28 @@ public class BillEndpoint {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "The invoice number in the URL must match the invoice number in the request body.");
         }
-        return createBill(billDto);
+        return createBill(billDto, null);
     }
 
-    private List<PurchaseDto> createBill(BillDto billDto) {
+    private List<PurchaseDto> createBill(BillDto billDto, String idempotencyKey) {
         if (billDto == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invoice details are required.");
         }
+        if (idempotencyKey != null) {
+            try {
+                String canonical = UUID.fromString(idempotencyKey).toString();
+                if (!canonical.equalsIgnoreCase(idempotencyKey)) {
+                    throw new IllegalArgumentException("Invalid UUID representation");
+                }
+                idempotencyKey = canonical;
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key must be a canonical UUID.");
+            }
+        }
         try {
             return purchaseMapper.purchasesToPurchasesDto(
-                billService.buyDishes(billMapper.billDtoToBill(billDto)));
+                billService.buyDishes(billMapper.billDtoToBill(billDto), idempotencyKey));
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
         }
