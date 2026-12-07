@@ -114,6 +114,7 @@ class UserEndpointTest implements TestData {
 
     @Test
     public void getListOfWaiters_thenEmptyList() throws Exception {
+        userRepository.delete(userRepository.getUserByEmail(DEFAULT_USER));
         MvcResult mvcResult = this.mockMvc.perform(get(endpoint+"/waiters")
             .header(securityProperties.getAuthHeader(),jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
             .andDo(print())
