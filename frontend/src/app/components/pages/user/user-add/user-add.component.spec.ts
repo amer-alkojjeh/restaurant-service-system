@@ -8,7 +8,7 @@ describe('RegisterComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ UserAddComponent ]
+      imports: [ UserAddComponent ]
     })
     .compileComponents();
   }));

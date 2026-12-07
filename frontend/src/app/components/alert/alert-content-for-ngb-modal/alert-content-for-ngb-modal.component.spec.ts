@@ -8,7 +8,7 @@ describe('AlertContentForNgbModalComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ AlertContentForNgbModalComponent ]
+      imports: [ AlertContentForNgbModalComponent ]
     })
     .compileComponents();
   }));

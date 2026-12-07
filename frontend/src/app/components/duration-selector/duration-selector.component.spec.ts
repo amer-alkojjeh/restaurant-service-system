@@ -8,7 +8,7 @@ describe('DurationSelectorComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ DurationSelectorComponent ]
+      imports: [ DurationSelectorComponent ]
     })
     .compileComponents();
   }));

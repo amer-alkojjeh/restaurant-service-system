@@ -8,7 +8,7 @@ describe('PasswordResetComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ PasswordResetComponent ]
+      imports: [ PasswordResetComponent ]
     })
     .compileComponents();
   }));

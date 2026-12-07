@@ -8,7 +8,7 @@ describe('TableEditComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ TableEditComponent ]
+      imports: [ TableEditComponent ]
     })
     .compileComponents();
   }));

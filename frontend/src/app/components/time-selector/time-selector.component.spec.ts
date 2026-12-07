@@ -8,7 +8,7 @@ describe('TimeSelectorComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ TimeSelectorComponent ]
+      imports: [ TimeSelectorComponent ]
     })
     .compileComponents();
   }));

@@ -8,7 +8,7 @@ describe('TableDeactivateComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ TableDeactivateComponent ]
+      imports: [ TableDeactivateComponent ]
     })
     .compileComponents();
   }));
