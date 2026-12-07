@@ -17,6 +17,9 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
      */
     List<Purchase> findAllByInvoiceId(Long invoiceId);
 
+    // Deterministic replay of the purchases from the original checkout.
+    List<Purchase> findAllByInvoiceIdOrderByIdAsc(Long invoiceId);
+
     long countByDish_Id(Long dishId);
 
 }
