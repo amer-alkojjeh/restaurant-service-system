@@ -152,7 +152,7 @@ public class ApplicationUser {
             ",\"lastName\": " + "\"" + lastName + "\"" +
             ",\"ssnr\": " + ssnr +
             ",\"email\": " + "\"" + email + "\"" +
-            ",\"password\": " + "\"" + password + "\"" +
+            ",\"password\": \"[REDACTED]\"" +
             ",\"blocked\": " + blocked + "}";
     }
 
