@@ -182,7 +182,8 @@ jobs:
               cat /tmp/legacy-schema-generation.log
               exit 1
             fi
-            if grep -q "Started BackendApplication" /tmp/legacy-schema-generation.log; then
+            response_code=$(curl --silent --output /dev/null --max-time 2 --write-out '%{http_code}' http://127.0.0.1:8081/ || true)
+            if [ -n "$response_code" ] && [ "$response_code" != "000" ]; then
               success=1
               break
             fi
