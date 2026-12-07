@@ -99,6 +99,62 @@ class UserEndpointTest implements TestData {
 
 
     @Test
+    public void givenPartialUpdateForOtherAdmin_whenUpdating_thenRoleIsPreserved() throws Exception {
+        ApplicationUser target = userRepository.saveAndFlush(user);
+        String payload = objectMapper.writeValueAsString(java.util.Map.of(
+            "id", target.getId(), "firstName", "Updated"
+        ));
+
+        MvcResult result = mockMvc.perform(put(endpoint)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(payload)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        ApplicationUser persisted = userRepository.findById(target.getId()).orElseThrow();
+        assertTrue(persisted.getAdmin());
+        assertEquals("Updated", persisted.getFirstName());
+        assertEquals(target.getLastName(), persisted.getLastName());
+    }
+
+    @Test
+    public void givenPartialUpdateForOwnAdmin_whenUpdating_thenRoleIsPreserved() throws Exception {
+        ApplicationUser administrator = userRepository.getUserByEmail(ADMIN_USER);
+        String payload = objectMapper.writeValueAsString(java.util.Map.of(
+            "id", administrator.getId(), "firstName", "Administrator"
+        ));
+
+        MvcResult result = mockMvc.perform(put(endpoint)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(payload)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        ApplicationUser persisted = userRepository.findById(administrator.getId()).orElseThrow();
+        assertTrue(persisted.getAdmin());
+        assertEquals("Administrator", persisted.getFirstName());
+    }
+
+    @Test
+    public void givenExplicitAdminChangeForOwnAccount_whenUpdating_thenForbidden() throws Exception {
+        ApplicationUser administrator = userRepository.getUserByEmail(ADMIN_USER);
+        String payload = objectMapper.writeValueAsString(java.util.Map.of(
+            "id", administrator.getId(), "admin", false
+        ));
+
+        MvcResult result = mockMvc.perform(put(endpoint)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(payload)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), result.getResponse().getStatus());
+        assertTrue(userRepository.findById(administrator.getId()).orElseThrow().getAdmin());
+    }
+
+    @Test
     public void givenPartialUpdateForMissingUser_whenUpdating_thenNotFound() throws Exception {
         ApplicationUserDto userDto = new ApplicationUserDto();
         userDto.setId(Long.MAX_VALUE);
