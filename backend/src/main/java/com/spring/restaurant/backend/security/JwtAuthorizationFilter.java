@@ -54,7 +54,7 @@ public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
             UsernamePasswordAuthenticationToken authToken = getAuthToken(authorizationHeader);
             SecurityContextHolder.getContext().setAuthentication(authToken);
         } catch (IllegalArgumentException | JwtException | AuthenticationException e) {
-            LOGGER.debug("Invalid authorization attempt: {}", e.getMessage());
+            LOGGER.debug("Invalid authorization attempt");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("Invalid authorization header or token");
             return;
