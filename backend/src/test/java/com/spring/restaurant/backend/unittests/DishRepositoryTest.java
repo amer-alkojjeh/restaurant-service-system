@@ -29,11 +29,12 @@ public class DishRepositoryTest implements TestData {
             .withPrice(TEST_DISH_PRICE)
             .build();
 
-        dishRepository.save(dish);
+        long existingDishCount = dishRepository.count();
+        Dish savedDish = dishRepository.saveAndFlush(dish);
 
         assertAll(
-            () -> assertEquals(1, dishRepository.findAll().size()),
-            () -> assertNotNull(dishRepository.findById(dish.getId()))
+            () -> assertEquals(existingDishCount + 1, dishRepository.count()),
+            () -> assertTrue(dishRepository.findById(savedDish.getId()).isPresent())
         );
     }
 }
