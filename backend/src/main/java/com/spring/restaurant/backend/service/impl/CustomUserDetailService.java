@@ -94,6 +94,9 @@ public class CustomUserDetailService implements UserService {
             throw new UserExistException("This Social Security Number: " + user.getSsnr() + resultMessage);
         }else {
             try {
+                // Registration creates a new account. Never let a client-supplied
+                // persistence ID make Spring Data merge an existing account.
+                user.setId(null);
                 userRepository.save(user);
             } catch (DataIntegrityViolationException e){
                 LOGGER.warn("User registration failed due to a database constraint violation");
