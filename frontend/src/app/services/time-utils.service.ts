@@ -36,7 +36,7 @@ export class TimeUtilsService {
    * instead of being interpreted in the browser's timezone.
    */
   public formatRestaurantLocalDateTime(value: string): string {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?/.exec(value || '');
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value || '');
     if (!match) {
       return value || '';
     }
@@ -53,25 +53,6 @@ export class TimeUtilsService {
       timeStyle: 'short'
     }).format(wallClockAsUtc);
   }
-
-  public getDateTimeStringForInvoiceId(dateTime: Date): string {
-        
-    
-    // ASSUMPTION:
-    // It is assumed that the backend uses a numerical ID of at least 64-bit. (e.g.: Java datatype Long)
-    // This would mean that the maximum value is "2^(63)-1", which would be represented as 19-digits (decimal).
-    // There are 17 digits for a DateTime from year to milliseconds (inclusive) when using zero-padding, 
-    // therefore such an ID is suitable for the assumed backend.
-    return '' +
-      dateTime.getFullYear().toString().padStart(4, '0') +
-      (dateTime.getMonth() + 1).toString().padStart(2, '0') +
-      dateTime.getDate().toString().padStart(2, '0') +
-      dateTime.getHours().toString().padStart(2, '0') +
-      dateTime.getMinutes().toString().padStart(2, '0') +
-      dateTime.getSeconds().toString().padStart(2, '0') +
-      dateTime.getMilliseconds().toString().padStart(3, '0');
-  }
-
 
   public getMinutesRoundedUpToNextQuarterOfHour(currentHour: number, currentMinute: number): number {
 
