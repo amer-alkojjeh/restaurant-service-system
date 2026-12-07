@@ -105,7 +105,10 @@ export class TableComponent implements OnInit {
           modalRef.result.then(() => this.loadAllTables());
         } else {
           console.log(`no reservations in future for table ${table.tableNum}`);
-          this.tableService.setTableActive(table.id, false).subscribe(table => this.loadAllTables());
+          this.tableService.setTableActive(table.id, false).subscribe({
+            next: () => this.loadAllTables(),
+            error: (error) => this.alertService.error(error)
+          });
         }
       },
       error: (error) => {
