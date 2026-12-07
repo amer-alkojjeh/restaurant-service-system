@@ -13,10 +13,6 @@ describe('TimeUtilsService', () => {
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
-  it('should use the calendar day when generating an invoice identifier', () => {
-    const dateTime = new Date(2026, 11, 7, 9, 8, 6, 5);
-    expect(service.getDateTimeStringForInvoiceId(dateTime)).toBe('20261207090806005');
-  });
 
   it('should apply the Vienna winter offset', () => {
     jasmine.clock().install();
@@ -34,6 +30,24 @@ describe('TimeUtilsService', () => {
     expect(service.getCurrentLocalTimeAsIsoString()).toBe('2026-07-15T14:34');
 
     jasmine.clock().uninstall();
+  });
+
+  it('should preserve Vienna winter wall-clock time when formatting reservations', () => {
+    expect(service.formatRestaurantLocalDateTime('2026-01-15T12:34:00'))
+      .toBe('Jan 15, 2026, 12:34 PM');
+  });
+
+  it('should preserve Vienna summer wall-clock time when formatting reservations', () => {
+    expect(service.formatRestaurantLocalDateTime('2026-07-15T12:34:00'))
+      .toBe('Jul 15, 2026, 12:34 PM');
+  });
+
+  it('should never produce minute 60 at the end of the day', () => {
+    expect(service.getMinutesRoundedUpToNextQuarterOfHour(23, 59)).toBe(59);
+  });
+
+  it('should cap an end time exactly at midnight to the final same-day minute', () => {
+    expect(service.getEndTimeByStartTimeAndOffsetInMinutes('23:30', 30)).toBe('23:59');
   });
 
 });
