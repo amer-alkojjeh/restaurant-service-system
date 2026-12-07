@@ -53,7 +53,7 @@ public class DishEndpoint {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add a new dish")
     public DishDto add(@Valid @RequestBody DishDto dishDto) {
-        LOGGER.info("POST " + BASE_URL + " message body: {}", dishDto);
+        LOGGER.info("POST " + BASE_URL);
         return dishMapper.dishEntityToDto(dishService.add(dishMapper.dishDtoToEntity(dishDto)));
     }
 
@@ -61,7 +61,7 @@ public class DishEndpoint {
     @Secured("ROLE_ADMIN")
     @Operation(summary = "Update an existing dish")
     public DishDto update(@Valid @RequestBody DishDto dishDto) {
-        LOGGER.info("PUT " + BASE_URL + " message body: {}", dishDto);
+        LOGGER.info("PUT " + BASE_URL);
         return dishMapper.dishEntityToDto(dishService.update(dishMapper.dishDtoToEntity(dishDto)));
     }
 
