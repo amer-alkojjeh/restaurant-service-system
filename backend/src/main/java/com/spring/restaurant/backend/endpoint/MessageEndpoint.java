@@ -47,7 +47,6 @@ public class MessageEndpoint {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Publish a new message")
     public DetailedMessageDto create(@Valid @RequestBody MessageInquiryDto messageDto) {
-        LOGGER.info("POST /api/v1/messages body: {}", messageDto);
         return messageMapper.messageToDetailedMessageDto(
             messageService.publishMessage(messageMapper.messageInquiryDtoToMessage(messageDto)));
     }
