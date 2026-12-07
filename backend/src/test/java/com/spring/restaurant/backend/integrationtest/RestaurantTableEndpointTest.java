@@ -508,7 +508,8 @@ class RestaurantTableEndpointTest implements TestData {
     @Test
     void givenTableWithHistoricalReservation_whenDeleteByIdAsAdmin_thenConflictAndHistoryIsPreserved() throws Exception {
         RestaurantTable savedTable = tableRepository.save(table);
-        LocalDateTime start = LocalDateTime.now().minusDays(1);
+        LocalDateTime start = LocalDateTime.now().minusDays(1)
+            .withHour(10).withMinute(0).withSecond(0).withNano(0);
         Reservation reservation = Reservation.ReservationBuilder.aReservation()
             .withGuestName(TEST_GUEST_FOR_VALID_RESERVATION)
             .withNumberOfGuests(4)
