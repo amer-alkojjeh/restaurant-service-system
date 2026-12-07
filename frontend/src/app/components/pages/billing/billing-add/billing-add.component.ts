@@ -33,6 +33,7 @@ export class BillingAddComponent implements OnInit {
   errorMessage: string = '';
   errorSuccessful: boolean = false;
   checkoutInProgress: boolean = false;
+  private pendingCheckout?: {key: string; bill: Bill};
 
   constructor(private alertService: AlertService, private dishService: DishService, private billService: BillService, public activeModal: NgbActiveModal, private timeUtilService: TimeUtilsService) {
   }
@@ -105,23 +106,33 @@ export class BillingAddComponent implements OnInit {
     if (this.checkoutInProgress) {
       return;
     }
-    this.checkoutInProgress = true;
-    const dateTime = this.timeUtilService.getCurrentLocalDateTimeAsIsoString();
-    const bill: Bill = new Bill(undefined, null, undefined, undefined, dateTime, undefined, dishes, undefined, null);
-    if (this.reservation) {
-      bill.reservationStartedAt = this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
-      bill.servedTables = this.reservedTablesAsString;
+
+    // A failed HTTP response does not establish that the transaction failed.
+    // Preserve both the key and the original request body for a safe retry.
+    if (!this.pendingCheckout) {
+      const dateTime = this.timeUtilService.getCurrentLocalDateTimeAsIsoString();
+      const bill: Bill = new Bill(undefined, null, undefined, undefined, dateTime,
+        undefined, [...dishes], undefined, null);
+      if (this.reservation) {
+        bill.reservationStartedAt = this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
+        bill.servedTables = this.reservedTablesAsString;
+      }
+      this.pendingCheckout = {key: crypto.randomUUID(), bill};
     }
-    this.billService.buyDishes(bill).pipe(
+
+    this.checkoutInProgress = true;
+    this.billService.buyDishes(this.pendingCheckout.bill, this.pendingCheckout.key).pipe(
       finalize(() => this.checkoutInProgress = false)
     ).subscribe({
       next: () => {
+        this.pendingCheckout = undefined;
         this.errorMessage = 'Checkout completed successfully';
         this.errorSuccessful = true;
         this.loadAllDishes();
         this.activeModal.close();
       },
       error: err => {
+        // Keep the pending request for a retry with the same identity.
         this.defaultServiceErrorHandling(err);
       }
     });
@@ -141,6 +152,11 @@ export class BillingAddComponent implements OnInit {
 
 
    selectDish(dish: Dish) {
+    if (this.checkoutInProgress) {
+      return;
+    }
+    // Editing the order begins a different logical checkout.
+    this.pendingCheckout = undefined;
     const index = this.dishes.findIndex(d => d.id === dish.id);
     this.selectedNumber[index] += 1;
 
@@ -152,8 +168,12 @@ export class BillingAddComponent implements OnInit {
   }
 
    unselectDish(dish: Dish) {
+    if (this.checkoutInProgress) {
+      return;
+    }
     const index = this.dishes.findIndex(d => d.id === dish.id);
     if (this.selectedNumber[index] > 0) {
+      this.pendingCheckout = undefined;
       this.selectedNumber[index] -= 1;
       this.selectedDishCounts[dish.id]--;
 
