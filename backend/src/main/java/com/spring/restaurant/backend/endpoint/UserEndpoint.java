@@ -77,7 +77,6 @@ public class UserEndpoint {
     @PostMapping
     @Operation(summary = "Create a new user")
     public void registerNewUser(@RequestBody UserRegisterDto userRegisterDto) {
-        LOGGER.info("POST /api/v1/users body: {}", userRegisterDto);
         try {
             userService.registerNewUser(userMapper.userRegisterToApplicationUser(userRegisterDto));
         } catch (UserExistException | ValidationException e) {
