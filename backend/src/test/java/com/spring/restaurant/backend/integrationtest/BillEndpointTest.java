@@ -87,6 +87,16 @@ class BillEndpointTest implements TestData {
     }
 
 
+
+    @Test
+    void givenUnknownInvoiceNumber_whenRetrievingInvoice_thenNotFound() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/bills/{invoiceNumber}", "98765432101234567")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), result.getResponse().getStatus());
+    }
+
     @Test
     void givenExistingInvoices_whenListingBills_thenPdfBytesAreNotReturned() throws Exception {
         Bill bill = new Bill();
