@@ -73,6 +73,10 @@ public class SimpleBillService implements BillService {
             throw new ValidationException("Every purchased dish must reference an existing dish.");
         }
 
+        // Checkout always creates a new bill. A client-supplied persisted row ID
+        // must never turn a new checkout into an update of an existing invoice.
+        bill.setId(null);
+
         List<Long> dishIds = requestedDishes.stream().map(Dish::getId).distinct().toList();
         Map<Long, Dish> catalogDishes = new HashMap<>();
         for (Dish dish : dishRepository.findAllById(dishIds)) {
