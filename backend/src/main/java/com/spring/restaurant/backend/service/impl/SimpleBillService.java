@@ -351,7 +351,7 @@ public class SimpleBillService implements BillService {
     @Override
     @Transactional(readOnly = true)
     public Bill getBillByInvoiceId(Long invoiceId) {
-        LOGGER.info("Finding Bill for invoice id {}", invoiceId);
+        LOGGER.info("Find bill by invoice number");
         return billRepository.findByInvoiceId(invoiceId);
     }
 }
