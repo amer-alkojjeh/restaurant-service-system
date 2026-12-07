@@ -7,6 +7,7 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.spring.restaurant.backend.entity.*;
 import com.spring.restaurant.backend.repository.BillRepository;
+import com.spring.restaurant.backend.repository.BillRepository.BillSummaryProjection;
 import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.repository.UserRepository;
@@ -343,9 +344,9 @@ public class SimpleBillService implements BillService {
 
 
     @Override
-    public List<Bill> getAllBills() {
-        LOGGER.debug("Get all bills");
-        return billRepository.findAll();
+    public List<BillSummaryProjection> getAllBillSummaries() {
+        LOGGER.debug("Get invoice summaries");
+        return billRepository.findAllSummaries();
     }
 
     @Override
