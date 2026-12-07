@@ -79,16 +79,20 @@ only when necessary; the same-origin Docker deployment needs no allowance.
 
 ## Reservation cancellation behavior
 
-Deactivating a table currently deletes every future reservation that references
-that table. A reservation may include multiple tables; in that case the entire
-reservation is deleted and all of its table assignments are released. The
-deactivation dialog now states this explicitly and offers a conflict-resolution
-path before cancellation.
+Deactivating a table with no future bookings succeeds. Deactivating a table
+that has only single-table future bookings preserves the existing cancellation
+behavior for those bookings. A future reservation associated with more than
+one table prevents deactivation: the backend returns HTTP 409 and preserves
+**all** affected reservations, including single-table bookings that would
+otherwise be cancelled. The Angular dialog disables deactivation when a
+multi-table booking is known and offers the existing conflict-resolution path.
+The backend check remains authoritative if bookings change after the UI loads.
+Historical reservations are always preserved.
 
 The application currently has no automated guest-notification workflow for
-these cancellations. Before operational use, the restaurant must define who
-contacts affected guests and how cancellations are recorded. Validate this
-workflow during staging acceptance.
+cancelled single-table bookings. Before operational use, the restaurant must
+define who contacts affected guests and how cancellations are recorded.
+Validate this workflow during staging acceptance.
 
 ## Quality gates
 
