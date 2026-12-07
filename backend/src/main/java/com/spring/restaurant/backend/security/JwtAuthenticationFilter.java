@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends UsernamePasswordAuthenticationFilte
                                               AuthenticationException failed) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.getWriter().write(failed.getMessage());
-        LOGGER.debug("Invalid authentication attempt: {}", failed.getMessage());
+        LOGGER.debug("Authentication attempt failed");
     }
 
     @Override
