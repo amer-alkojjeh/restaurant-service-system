@@ -74,7 +74,7 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilter(new JwtAuthenticationFilter(authManager, securityProperties, jwtTokenizer))
-            .addFilter(new JwtAuthorizationFilter(authManager, securityProperties));
+            .addFilter(new JwtAuthorizationFilter(authManager, securityProperties, userService));
 
         return http.build();
     }
