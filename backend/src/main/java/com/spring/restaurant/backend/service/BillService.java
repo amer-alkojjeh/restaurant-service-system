@@ -17,6 +17,13 @@ public interface BillService {
     List<Purchase> buyDishes(Bill bill) throws ValidationException;
 
     /**
+     * Execute a checkout with an optional stable request identity.
+     * A successful retry returns its original purchases instead of buying
+     * the same items again. Null preserves existing-client behavior.
+     */
+    List<Purchase> buyDishes(Bill bill, String idempotencyKey) throws ValidationException;
+
+    /**
      * Create a PDF of the bill
      * @param purchases the list of purchases to be included in the bill
      * @param bill the bill object containing details for the PDF
