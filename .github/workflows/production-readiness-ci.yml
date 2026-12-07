@@ -54,6 +54,55 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress clean verify
 
 
+
+  migrations:
+    name: Fresh PostgreSQL migration verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15.2
+        env:
+          POSTGRES_DB: restaurant_db
+          POSTGRES_USER: migration_test
+          POSTGRES_PASSWORD: migration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U migration_test -d restaurant_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply versioned migrations to fresh database
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/backend/src/main/resources/db/migrations:/flyway/sql:ro" \
+            flyway/flyway:10.20 \
+            -url=jdbc:postgresql://127.0.0.1:5432/restaurant_db \
+            -user=migration_test -password=migration_test -connectRetries=15 migrate
+
+      - name: Verify that migrations are repeatable without changes
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/backend/src/main/resources/db/migrations:/flyway/sql:ro" \
+            flyway/flyway:10.20 \
+            -url=jdbc:postgresql://127.0.0.1:5432/restaurant_db \
+            -user=migration_test -password=migration_test -connectRetries=15 migrate
+
+      - name: Verify schema and Flyway history
+        env:
+          PGPASSWORD: migration_test
+        run: |
+          docker run --rm --network host -e PGPASSWORD \
+            postgres:15.2 psql -h 127.0.0.1 -U migration_test -d restaurant_db \
+            -v ON_ERROR_STOP=1 -c "SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;"
+          docker run --rm --network host -e PGPASSWORD \
+            postgres:15.2 psql -h 127.0.0.1 -U migration_test -d restaurant_db \
+            -v ON_ERROR_STOP=1 -c "INSERT INTO application_user(admin,blocked,email) VALUES(false,false,'migration-test@example.invalid');"
+
   container-images:
     name: Container and Compose verification
     runs-on: ubuntu-latest
