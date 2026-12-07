@@ -34,6 +34,7 @@ public class FloorLayoutEndpoint {
     }
 
     @GetMapping(value = "/{id}")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get layout with ID")
     public FloorLayoutDto findOne(@PathVariable("id") Long id) {
         LOGGER.info("GET " + PATH + "/{}", id);
@@ -50,7 +51,7 @@ public class FloorLayoutEndpoint {
         );
     }
 
-    @Secured("ROLE_USER")
+    @Secured("ROLE_ADMIN")
     @PatchMapping
     @Operation(summary = "update layout")
     public FloorLayoutDto update(@Valid @RequestBody FloorLayoutDto floorLayoutDto) {
