@@ -102,14 +102,8 @@ public class ReservationDto {
     public String toString() {
         return "ReservationDto{" +
             "id=" + id +
-            ", guestName='" + guestName + '\'' +
-            ", numberOfGuests=" + numberOfGuests +
-            ", contactInformation='" + contactInformation + '\'' +
-            ", comment='" + comment + '\'' +
-            ", startDateTime=" + startDateTime +
-            ", endDateTime=" + endDateTime +
-            ", createdAt=" + createdAt +
-            ", restaurantTables=" + restaurantTables +
+            ", guestDetails='[REDACTED]'" +
+            ", tableCount=" + (restaurantTables == null ? 0 : restaurantTables.size()) +
             '}';
     }
 
