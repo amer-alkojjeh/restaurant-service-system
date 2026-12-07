@@ -99,6 +99,28 @@ class UserEndpointTest implements TestData {
 
 
     @Test
+    public void whenDeleteRequestSpoofsActingUser_thenActualAdministratorCanDeleteTarget() throws Exception {
+        MvcResult result = mockMvc.perform(delete(endpoint + "/" + DEFAULT_USER)
+            .param("userPerformingAction", DEFAULT_USER)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        assertTrue(userRepository.getUserByEmail(DEFAULT_USER) == null);
+    }
+
+    @Test
+    public void whenDeletingOwnAdministratorAccount_thenClientParameterCannotBypassProtection() throws Exception {
+        MvcResult result = mockMvc.perform(delete(endpoint + "/" + ADMIN_USER)
+            .param("userPerformingAction", DEFAULT_USER)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), result.getResponse().getStatus());
+        assertTrue(userRepository.getUserByEmail(ADMIN_USER).getAdmin());
+    }
+
+    @Test
     public void givenPartialUpdateForOtherAdmin_whenUpdating_thenRoleIsPreserved() throws Exception {
         ApplicationUser target = userRepository.saveAndFlush(user);
         String payload = objectMapper.writeValueAsString(java.util.Map.of(
