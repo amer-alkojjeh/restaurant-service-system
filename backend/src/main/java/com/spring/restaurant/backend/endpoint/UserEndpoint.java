@@ -143,7 +143,7 @@ public class UserEndpoint {
     public void updateUser(@RequestBody ApplicationUserDto user) {
         LOGGER.info("PUT /api/v1/users");
         try {
-            userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user), user.isAdmin());
+            userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user), user.getAdmin());
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage(), e);
         }
