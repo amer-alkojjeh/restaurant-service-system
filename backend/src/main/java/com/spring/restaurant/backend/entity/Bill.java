@@ -19,6 +19,13 @@ public class Bill {
     @Column(name = "pdf", nullable = false, columnDefinition = "bytea")
     private byte[] pdf;
 
+    // NULL for historical invoices and callers using the legacy checkout contract.
+    @Column(name = "checkout_key", unique = true, length = 36)
+    private String checkoutKey;
+
+    @Column(name = "checkout_fingerprint", length = 64)
+    private String checkoutFingerprint;
+
     @Column
     private LocalDateTime paidAt;
 
@@ -60,6 +67,22 @@ public class Bill {
 
     public void setInvoiceId(Long invoiceId) {
         this.invoiceId = invoiceId;
+    }
+
+    public String getCheckoutKey() {
+        return checkoutKey;
+    }
+
+    public void setCheckoutKey(String checkoutKey) {
+        this.checkoutKey = checkoutKey;
+    }
+
+    public String getCheckoutFingerprint() {
+        return checkoutFingerprint;
+    }
+
+    public void setCheckoutFingerprint(String checkoutFingerprint) {
+        this.checkoutFingerprint = checkoutFingerprint;
     }
 
     public byte[] getPdf() {
