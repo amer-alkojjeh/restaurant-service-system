@@ -126,12 +126,10 @@ public class BillDto {
         return "BillDto{" +
             "id=" + id +
             ", invoiceId=" + invoiceId +
-            ", pdf='" + Arrays.toString(pdf) + '\'' +
+            ", pdfBytes=" + (pdf == null ? 0 : pdf.length) +
             ", paidAt=" + paidAt +
             ", totalCost=" + totalCost +
-            ", applicationUser=" + applicationUser +
-            ", reservationStartedAt='" + reservationStartedAt + '\'' +
-            ", servedTables='" + servedTables + '\'' +
+            ", billingContext='[REDACTED]'" +
             '}';
     }
 }
