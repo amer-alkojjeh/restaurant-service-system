@@ -17,5 +17,7 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
      */
     List<Purchase> findAllByInvoiceId(Long invoiceId);
 
+    long countByDish_Id(Long dishId);
+
 }
 
