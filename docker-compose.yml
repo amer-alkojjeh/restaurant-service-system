@@ -1,13 +1,14 @@
-
 services:
   frontend:
     build:
       context: ./frontend
     container_name: frontend_restaurant
     depends_on:
-      - backend
+      backend:
+        condition: service_started
     ports:
-      - "4200:${CLIENT_PORT}"
+      - "${CLIENT_PORT:-4200}:80"
+    restart: unless-stopped
     networks:
       - spring_network
 
@@ -16,18 +17,19 @@ services:
       context: ./backend
     container_name: backend_restaurant
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      JDBC_URL: ${JDBC_URL}
-      JWT_SECRET: ${JWT_SECRET}
-      SPRING_PROFILES_ACTIVE: generateData
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      JDBC_URL: ${JDBC_URL:?JDBC_URL must be set}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
     volumes:
       - logs:/var/log/backend
     ports:
-      - "8080:${SERVER_PORT}"
+      - "${SERVER_PORT:-8080}:8080"
     depends_on:
-      - postgres
-      - flyway
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
       - spring_network
 
@@ -35,37 +37,22 @@ services:
     image: postgres:15.2
     container_name: postgres-restaurant
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      JDBC_URL: ${JDBC_URL}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT}:${POSTGRES_PORT}"
+      - "${POSTGRES_PORT:-5432}:5432"
     networks:
       - spring_network
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
-      interval: 30s
-      retries: 3
-      start_period: 5s
-      timeout: 10s
-
-  flyway:
-    image: flyway/flyway
-    container_name: flyway_migration
-    environment:
-      FLYWAY_URL: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      FLYWAY_USER: ${POSTGRES_USER}
-      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes:
-      - ./db/migrations:/flyway/sql
-    depends_on:
-      - postgres
-    networks:
-      - spring_network
-    command: ["migrate"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 5s
+    restart: unless-stopped
 
 volumes:
   postgres_data: {}

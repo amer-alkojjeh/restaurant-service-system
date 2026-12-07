@@ -1,11 +1,11 @@
 logging:
   file.name: log/backend.log
   level:
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
-    org.hibernate.SQL: DEBUG
-    org.springframework.web: ERROR
-    org.springframework.security: ERROR
-    root: debug
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+    org.hibernate.SQL: WARN
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+    root: INFO
 
 spring:
   datasource:
@@ -18,9 +18,9 @@ spring:
       matching-strategy: ant_path_matcher
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
-    show-sql: true
+    show-sql: false
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
@@ -31,12 +31,11 @@ spring:
         jdbc:
           lob:
             non_contextual_creation: true
-  profiles:
-    active: generateData
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    locations: classpath:db/migrations
     baseline-on-migrate: true
+    baseline-version: 0
 
 security:
   auth:

@@ -14,7 +14,9 @@ spring:
 
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    locations: classpath:db/migrations
+    baseline-on-migrate: true
+    baseline-version: 0
 
 logging:
   level:
