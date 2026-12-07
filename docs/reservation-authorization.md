@@ -38,7 +38,7 @@ model would require a separately agreed specification and changes to both UI and
 
 ## Test evidence
 
-The seven tests in `ReservationRoleAccessTest` cover waiter read/list/filter,
+The nine tests in `ReservationRoleAccessTest` cover waiter read/list/filter,
 create, update, and delete operations, anonymous access rejection, and revocation
 of access after a waiter is blocked. They check persisted state as well as HTTP
 status codes. Existing `ReservationEndpointTest` and reservation service
@@ -47,6 +47,12 @@ regression tests cover administrator behavior and reservation business validatio
 Before changing the endpoint annotation, the new tests failed in five waiter
 scenarios with HTTP 403 while the anonymous and blocked-token checks passed.
 The permission correction changes only the endpoint's accepted roles.
+
+After granting the intended waiter access, the guest-name-only filter exposed an
+independent PostgreSQL error for nullable date parameters ("could not determine
+data type of parameter $5"). The repository now explicitly casts nullable
+start/end parameters to the timestamp type. Regression tests cover guest-only,
+no optional criteria, individual date bounds and table-only filters.
 
 ## Adjacent authorization issues to verify separately
 
