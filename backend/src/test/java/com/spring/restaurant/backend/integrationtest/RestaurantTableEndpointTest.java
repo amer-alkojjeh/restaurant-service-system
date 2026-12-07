@@ -340,6 +340,7 @@ class RestaurantTableEndpointTest implements TestData {
 
     @Test
     void givenMultiTableFutureReservation_whenDeactivatingOneTable_thenConflictAndBookingPreserved() throws Exception {
+        table.setActive(true);
         RestaurantTable first = tableRepository.save(table);
         RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
             .withTableNum(first.getTableNum() + 1)
@@ -377,6 +378,7 @@ class RestaurantTableEndpointTest implements TestData {
 
     @Test
     void givenSingleAndMultiTableFutureReservations_whenDeactivationRejected_thenNoneAreDeleted() throws Exception {
+        table.setActive(true);
         RestaurantTable first = tableRepository.save(table);
         RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
             .withTableNum(first.getTableNum() + 1)
