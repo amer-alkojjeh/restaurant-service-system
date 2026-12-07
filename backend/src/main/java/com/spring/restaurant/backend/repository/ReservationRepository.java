@@ -52,8 +52,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
         "JOIN restaurant_table t ON ct.restaurant_table_id = t.id " +
         "WHERE (:guestName IS NULL OR UPPER(r.guest_name) LIKE CONCAT('%', UPPER(:guestName), '%')) " +
         "AND (:tableNum IS NULL OR t.table_num = :tableNum) " +
-        "AND ((:startDateTime IS NULL OR r.end_date_time > :startDateTime) " +
-        "AND (:endDateTime IS NULL OR r.start_date_time < :endDateTime)) " +
+        "AND ((CAST(:startDateTime AS timestamp) IS NULL OR r.end_date_time > :startDateTime) " +
+        "AND (CAST(:endDateTime AS timestamp) IS NULL OR r.start_date_time < :endDateTime)) " +
         "ORDER BY r.start_date_time ASC",
         nativeQuery = true)
     Set<Reservation> filter(@Param("guestName") String guestName,
