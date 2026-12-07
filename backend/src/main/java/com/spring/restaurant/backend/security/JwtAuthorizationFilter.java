@@ -37,8 +37,17 @@ public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws IOException, ServletException {
+
+        String authorizationHeader = request.getHeader(securityProperties.getAuthHeader());
+
+        // Public endpoints and the login request must reach the authorization rules without a JWT.
+        if (authorizationHeader == null || authorizationHeader.isBlank()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
         try {
-            UsernamePasswordAuthenticationToken authToken = getAuthToken(request);
+            UsernamePasswordAuthenticationToken authToken = getAuthToken(authorizationHeader);
             SecurityContextHolder.getContext().setAuthentication(authToken);
         } catch (IllegalArgumentException | JwtException e) {
             LOGGER.debug("Invalid authorization attempt: {}", e.getMessage());
@@ -46,38 +55,57 @@ public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
             response.getWriter().write("Invalid authorization header or token");
             return;
         }
+
         chain.doFilter(request, response);
     }
 
-    private UsernamePasswordAuthenticationToken getAuthToken(HttpServletRequest request)
+    private UsernamePasswordAuthenticationToken getAuthToken(String authorizationHeader)
         throws JwtException, IllegalArgumentException {
 
-        String token = request.getHeader(securityProperties.getAuthHeader());
-
-        if (token == null || token.isEmpty() || !token.startsWith(securityProperties.getAuthTokenPrefix())) {
-            throw new IllegalArgumentException("Authorization header is malformed or missing");
+        String prefix = securityProperties.getAuthTokenPrefix();
+        if (prefix == null || prefix.isBlank()) {
+            throw new IllegalArgumentException("Authorization token prefix is not configured");
         }
 
-        if (!token.startsWith("Bearer ")) {
-            throw new IllegalArgumentException("Token must start with 'Bearer'");
+        // Accept the standard configured scheme and legacy raw compact JWTs.
+        // The signature and claims are verified identically in both cases.
+        String compactToken;
+        if (authorizationHeader.startsWith(prefix)) {
+            compactToken = authorizationHeader.substring(prefix.length());
+        } else if (authorizationHeader.split("\\.", -1).length == 3) {
+            compactToken = authorizationHeader;
+        } else {
+            throw new IllegalArgumentException("Authorization header must contain a bearer token");
+        }
+
+        if (compactToken.isBlank()) {
+            throw new IllegalArgumentException("Bearer token must not be empty");
         }
 
         SecretKey key = Keys.hmacShaKeyFor(securityProperties.getJwtSecret().getBytes(StandardCharsets.UTF_8));
 
-        Claims claims =  Jwts.parser()
+        Claims claims = Jwts.parser()
+            .requireIssuer(securityProperties.getJwtIssuer())
+            .requireAudience(securityProperties.getJwtAudience())
             .verifyWith(key)
             .build()
-            .parseSignedClaims(token.replace(securityProperties.getAuthTokenPrefix(), ""))
+            .parseSignedClaims(compactToken)
             .getPayload();
 
         String username = claims.getSubject();
-
-        if (username == null || username.isEmpty()) {
+        if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("Token contains no user");
         }
 
-        List<SimpleGrantedAuthority> authorities = ((List<?>) claims.get("rol")).stream()
-            .map(role -> new SimpleGrantedAuthority((String) role))
+        Object rolesClaim = claims.get("rol");
+        if (!(rolesClaim instanceof List<?> roles) || roles.isEmpty()
+            || roles.stream().anyMatch(role -> !(role instanceof String))) {
+            throw new IllegalArgumentException("Token contains invalid roles");
+        }
+
+        List<SimpleGrantedAuthority> authorities = roles.stream()
+            .map(String.class::cast)
+            .map(SimpleGrantedAuthority::new)
             .collect(Collectors.toList());
 
         return new UsernamePasswordAuthenticationToken(username, null, authorities);

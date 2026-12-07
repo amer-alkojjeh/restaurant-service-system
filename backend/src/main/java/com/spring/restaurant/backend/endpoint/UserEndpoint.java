@@ -51,7 +51,7 @@ public class UserEndpoint {
             List<ApplicationUser> applicationUsers = userService.getAllWaiters();
             List<UserRegisterDto> userRegisterDtos = new LinkedList<>();
             for (ApplicationUser user : applicationUsers) {
-                userRegisterDtos.add(userMapper.applicationUserToUserRegisterDto(user));
+                userRegisterDtos.add(toSafeUserRegisterDto(user));
             }
             return userRegisterDtos;
         } catch (NotFoundException e) {
@@ -96,7 +96,7 @@ public class UserEndpoint {
             List<ApplicationUser> applicationUsers = userService.getAllUsers();
             List<UserRegisterDto> userRegisterDtos = new LinkedList<>();
             for (ApplicationUser user : applicationUsers) {
-                userRegisterDtos.add(userMapper.applicationUserToUserRegisterDto(user));
+                userRegisterDtos.add(toSafeUserRegisterDto(user));
             }
             return userRegisterDtos;
         } catch (NotFoundException e) {
@@ -112,7 +112,7 @@ public class UserEndpoint {
 
         try {
             try {
-                return userMapper.applicationUserToUserRegisterDto(userService.deleteAsAdminUser(userToDelete, emailAdmin));
+                return toSafeUserRegisterDto(userService.deleteAsAdminUser(userToDelete, emailAdmin));
             } catch (ValidationException e) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
             }
@@ -157,4 +157,11 @@ public class UserEndpoint {
         ApplicationUser searchResult = userService.findApplicationUserById(id);
         return userMapper.applicationUserToApplicationUserDto(searchResult);
     }
+
+    private UserRegisterDto toSafeUserRegisterDto(ApplicationUser user) {
+        UserRegisterDto dto = userMapper.applicationUserToUserRegisterDto(user);
+        dto.setPassword(null);
+        return dto;
+    }
+
 }

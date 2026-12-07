@@ -258,4 +258,40 @@ public class DishEndpointTest implements TestData {
 
         assertEquals(dishEdit, dishMapper.dishDtoToEntity(dishDtoResponse));
     }
+
+    @Test
+    public void givenWaiter_whenManagingDishes_thenForbidden() throws Exception {
+        DishDto dishDto = dishMapper.dishEntityToDto(dish);
+        String body = objectMapper.writeValueAsString(dishDto);
+        String userToken = jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES);
+
+        MvcResult createResult = mockMvc.perform(post(DISH_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body)
+            .header(securityProperties.getAuthHeader(), userToken))
+            .andDo(print())
+            .andReturn();
+        assertEquals(HttpStatus.FORBIDDEN.value(), createResult.getResponse().getStatus());
+        assertEquals(0, dishRepository.count());
+
+        Dish savedDish = dishRepository.save(dish);
+        DishDto updateDto = dishMapper.dishEntityToDto(savedDish);
+        updateDto.setName(TEST_DISH_NAME_EDIT);
+        MvcResult updateResult = mockMvc.perform(put(DISH_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(updateDto))
+            .header(securityProperties.getAuthHeader(), userToken))
+            .andDo(print())
+            .andReturn();
+        assertEquals(HttpStatus.FORBIDDEN.value(), updateResult.getResponse().getStatus());
+        assertEquals(TEST_DISH_NAME, dishRepository.findById(savedDish.getId()).orElseThrow().getName());
+
+        MvcResult deleteResult = mockMvc.perform(delete(DISH_BASE_URI + "/" + savedDish.getId())
+            .header(securityProperties.getAuthHeader(), userToken))
+            .andDo(print())
+            .andReturn();
+        assertEquals(HttpStatus.FORBIDDEN.value(), deleteResult.getResponse().getStatus());
+        assertTrue(dishRepository.findById(savedDish.getId()).isPresent());
+    }
+
 }

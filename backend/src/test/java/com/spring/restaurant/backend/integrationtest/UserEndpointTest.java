@@ -10,6 +10,7 @@ import com.spring.restaurant.backend.repository.UserRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import com.spring.restaurant.backend.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 
@@ -91,6 +93,24 @@ class UserEndpointTest implements TestData {
             .buildApplicationUser();
     }
 
+
+
+    @Test
+    public void getAllUsers_thenPasswordsAreNotReturned() throws Exception {
+        userRepository.save(user);
+
+        MvcResult mvcResult = this.mockMvc.perform(get(endpoint)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andDo(print())
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), mvcResult.getResponse().getStatus());
+        JsonNode users = objectMapper.readTree(mvcResult.getResponse().getContentAsString());
+        assertTrue(users.isArray());
+        for (JsonNode returnedUser : users) {
+            assertTrue(returnedUser.get("password").isNull());
+        }
+    }
 
     @Test
     public void getListOfWaiters_thenEmptyList() throws Exception {

@@ -86,7 +86,7 @@ public class UserRegisterDto {
         return "UserRegisterDto{" +
             "id=" + id +
             ", email='" + email + '\'' +
-            ", password='" + password + '\'' +
+            ", password='[REDACTED]'" +
             ", firstName='" + firstName + '\'' +
             ", lastName='" + lastName + '\'' +
             ", ssnr=" + ssnr +

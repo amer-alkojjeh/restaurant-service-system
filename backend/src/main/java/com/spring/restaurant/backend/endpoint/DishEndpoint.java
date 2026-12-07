@@ -48,7 +48,8 @@ public class DishEndpoint {
         return dishMapper.dishEntityToDto(dishService.findOne(id));
     }
 
-    @PostMapping({"/"})
+    @PostMapping({"", "/"})
+    @Secured("ROLE_ADMIN")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add a new dish")
     public DishDto add(@Valid @RequestBody DishDto dishDto) {
@@ -57,6 +58,7 @@ public class DishEndpoint {
     }
 
     @PutMapping
+    @Secured("ROLE_ADMIN")
     @Operation(summary = "Update an existing dish")
     public DishDto update(@Valid @RequestBody DishDto dishDto) {
         LOGGER.info("PUT " + BASE_URL + " message body: {}", dishDto);
@@ -65,6 +67,7 @@ public class DishEndpoint {
 
 
     @DeleteMapping(value = "/{id}")
+    @Secured("ROLE_ADMIN")
     @Operation(summary = "Delete a dish by id")
     public void delete(@PathVariable("id") Long id) {
         LOGGER.info("DELETE " + BASE_URL + "/{}", id);
