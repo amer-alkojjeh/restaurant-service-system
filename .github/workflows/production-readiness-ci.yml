@@ -158,6 +158,7 @@ jobs:
 
       - name: Generate the actual previous-version schema with Hibernate
         env:
+          PGPASSWORD: migration_test
           JDBC_URL: jdbc:postgresql://127.0.0.1:5432/restaurant_legacy
           POSTGRES_USER: migration_test
           POSTGRES_PASSWORD: migration_test
