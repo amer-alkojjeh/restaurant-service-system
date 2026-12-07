@@ -77,6 +77,19 @@ only when necessary; the same-origin Docker deployment needs no allowance.
 - Verify persistence after restart and confirm that table/dish deletion does
   not erase reservation or purchase history.
 
+## Reservation cancellation behavior
+
+Deactivating a table currently deletes every future reservation that references
+that table. A reservation may include multiple tables; in that case the entire
+reservation is deleted and all of its table assignments are released. The
+deactivation dialog now states this explicitly and offers a conflict-resolution
+path before cancellation.
+
+The application currently has no automated guest-notification workflow for
+these cancellations. Before operational use, the restaurant must define who
+contacts affected guests and how cancellations are recorded. Validate this
+workflow during staging acceptance.
+
 ## Quality gates
 
 The branch CI checks:
