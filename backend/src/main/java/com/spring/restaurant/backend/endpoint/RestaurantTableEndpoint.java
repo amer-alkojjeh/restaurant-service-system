@@ -44,6 +44,7 @@ public class RestaurantTableEndpoint {
     }
 
     @GetMapping({"", "/"})
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get list of tables")
     public List<RestaurantTableDto> findAll() {
         LOGGER.info("GET " + PATH);
@@ -51,6 +52,7 @@ public class RestaurantTableEndpoint {
     }
 
     @GetMapping(value = "/{id}")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get a table by ID")
     public RestaurantTableDto findOne(@PathVariable("id") Long id) {
         LOGGER.info("GET " + PATH + "/{}", id);
@@ -105,7 +107,8 @@ public class RestaurantTableEndpoint {
         method = GET
     )
     @ResponseStatus(HttpStatus.OK)
-    @Operation(summary = "Get all waiters")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
+    @Operation(summary = "Suggest available tables for a reservation")
     public List<RestaurantTableDto> findTableSuggestion(@RequestParam(value = "numberOfGuests") Integer numberOfGuests, @RequestParam(value = "idOfReservationToIgnore", required = false) Long idOfReservationToIgnore, @RequestParam(value = "startDateTime") String startDateTime, @RequestParam(value = "endDateTime") String endDateTime) {
 
         LOGGER.info("GET " + PATH + "/");
