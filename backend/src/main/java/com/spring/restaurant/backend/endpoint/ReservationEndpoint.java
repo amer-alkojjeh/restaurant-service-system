@@ -61,8 +61,6 @@ public class ReservationEndpoint {
 
         LOGGER.info("GET " + BASE_URL);
         LOGGER.info("findByStartAndEndDateTime(.)");
-        LOGGER.info("startDateTime: {}", startDateTime);
-        LOGGER.info("endDateTIme: {}", endDateTime);
 
         LocalDateTime start;
         LocalDateTime end;
@@ -121,7 +119,7 @@ public class ReservationEndpoint {
                                        @RequestParam(required = false) String startDateTime,
                                        @RequestParam(required = false) String endDateTime,
                                        @RequestParam(required = false) Long tableNum) {
-        LOGGER.info("GET " + BASE_URL + "/filter?guestName={}&startDateTime={}&endDateTime={}&tableNum={}", guestName, startDateTime, endDateTime, tableNum);
+        LOGGER.info("GET {}/filter", BASE_URL);
 
         List<Reservation> filteredReservations = reservationService.search(guestName, startDateTime, endDateTime, tableNum);
         return reservationMapper.reservationToReservationDto(filteredReservations);
