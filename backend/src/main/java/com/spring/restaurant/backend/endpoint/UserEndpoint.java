@@ -62,7 +62,7 @@ public class UserEndpoint {
     @PutMapping(value = "/changeUserBlockedValue/{id}")
     @ResponseStatus(HttpStatus.OK)
     @Operation(summary = "Change the blocked flag of a user")
-    public int changeUserBlockedValue(@PathVariable("id") Long id, @Valid @RequestBody UserRegisterDto blockedUser) {
+    public int changeUserBlockedValue(@PathVariable("id") Long id, @RequestBody UserRegisterDto blockedUser) {
         LOGGER.info("PUT /api/v1/users/changeUserBlockedValue/{}", id);
         try {
             return userService.updateBlockedById(id, blockedUser.getBlocked());
@@ -70,6 +70,8 @@ public class UserEndpoint {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
@@ -124,14 +126,14 @@ public class UserEndpoint {
     @PutMapping(value = "/{id}/passwordReset")
     @ResponseStatus(HttpStatus.OK)
     @Operation(summary = "Reset password of a user")
-    public int resetUserPassword(@PathVariable("id") Long id, @Valid @RequestBody UserRegisterDto user) {
+    public int resetUserPassword(@PathVariable("id") Long id, @RequestBody UserRegisterDto user) {
         LOGGER.info("PUT /api/v1/users/{}/passwordReset", id);
         try {
             return userService.updatePassword(id, user.getPassword());
         } catch (NotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), e);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
