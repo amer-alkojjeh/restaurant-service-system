@@ -66,8 +66,8 @@ export class BillingComponent implements OnInit {
    * get a pdf of bill
    * @param invoiceId of the invoice
    */
-  formatPaidAt(paidAt: string): string {
-    return this.timeUtilsService.formatRestaurantLocalDateTime(paidAt);
+  formatPaidAt(paidAt: string | null): string {
+    return this.timeUtilsService.formatRestaurantLocalDateTime(paidAt || '');
   }
 
   getInvoicePDF(invoiceId: string) {
