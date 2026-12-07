@@ -221,7 +221,7 @@ jobs:
         run: |
           docker run --rm --network host -e PGPASSWORD postgres:15.2 \
             psql -h 127.0.0.1 -U migration_test -d restaurant_legacy -v ON_ERROR_STOP=1 \
-            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM bill WHERE invoice_id=12345) THEN RAISE EXCEPTION 'Historical invoice was not preserved'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename='bill' AND indexdef ILIKE '%UNIQUE%invoice_id%') THEN RAISE EXCEPTION 'Invoice uniqueness index was not created'; END IF; END \$\$;"
+            -c "DO \$\$ DECLARE next_invoice_id bigint; BEGIN IF NOT EXISTS (SELECT 1 FROM bill WHERE invoice_id=12345) THEN RAISE EXCEPTION 'Historical invoice was not preserved'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename='bill' AND indexdef ILIKE '%UNIQUE%invoice_id%') THEN RAISE EXCEPTION 'Invoice uniqueness index was not created'; END IF; next_invoice_id := nextval('invoice_id_seq'); IF next_invoice_id <= 12345 THEN RAISE EXCEPTION 'Invoice sequence was not initialized above historical invoices'; END IF; END \$\$;"
 
       - name: Verify production backend starts against upgraded previous-version schema
         env:
