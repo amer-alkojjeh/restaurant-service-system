@@ -70,6 +70,6 @@ public class JwtAuthenticationFilter extends UsernamePasswordAuthenticationFilte
             .collect(Collectors.toList());
 
         response.getWriter().write(jwtTokenizer.getAuthToken(user.getUsername(), roles));
-        LOGGER.info("Successfully authenticated user {}", user.getUsername());
+        LOGGER.info("Authentication successful");
     }
 }
