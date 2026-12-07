@@ -3,6 +3,7 @@ package com.spring.restaurant.backend.endpoint;
 import com.spring.restaurant.backend.endpoint.dto.BillDto;
 import com.spring.restaurant.backend.endpoint.dto.BillSummaryDto;
 import com.spring.restaurant.backend.endpoint.dto.PurchaseDto;
+import com.spring.restaurant.backend.exception.NotFoundException;
 import com.spring.restaurant.backend.endpoint.mapper.BillMapper;
 import com.spring.restaurant.backend.endpoint.mapper.DishMapper;
 import com.spring.restaurant.backend.endpoint.mapper.PurchaseMapper;
@@ -101,6 +102,10 @@ public class BillEndpoint {
     @Operation(summary = "Get bill by invoice number")
     public BillDto getBillByInvoiceNumber(@PathVariable("invoiceNumber") Long invoiceId) {
         LOGGER.info("GET /api/v1/bills/{invoiceNumber}");
-        return billMapper.billToBillDto(billService.getBillByInvoiceId(invoiceId));
+        var bill = billService.getBillByInvoiceId(invoiceId);
+        if (bill == null) {
+            throw new NotFoundException("Invoice not found.");
+        }
+        return billMapper.billToBillDto(bill);
     }
 }
