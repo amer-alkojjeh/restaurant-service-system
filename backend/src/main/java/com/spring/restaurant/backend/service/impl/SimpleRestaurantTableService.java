@@ -63,6 +63,10 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Long id = updatedTable.getId();
         LOGGER.debug("update table with id {}", id);
         RestaurantTable tableFound = findTableForUpdate(id);
+        if (!Objects.equals(tableFound.getActive(), updatedTable.getActive())) {
+            throw new DependentDataException(
+                "Table active status must be changed through the dedicated status endpoint.");
+        }
         tableFound.setTableNum(updatedTable.getTableNum());
         tableFound.setSeatCount(updatedTable.getSeatCount());
         tableFound.setPosDescription(updatedTable.getPosDescription());
@@ -184,7 +188,7 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Long id = partialUpdate.getId();
         Point coordinates = partialUpdate.getCenterCoordinates();
         LOGGER.debug("set coordinates of table with id {} to {}", id , coordinates);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
+        RestaurantTable tableFound = findTableForUpdate(id);
         tableFound.setCenterCoordinates(coordinates);
         return restaurantTableRepository.save(tableFound);
     }
