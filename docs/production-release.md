@@ -65,7 +65,7 @@ only when necessary; the same-origin Docker deployment needs no allowance.
 
 - Back up the real database and **test restoring that backup**.
 - Compare the real legacy schema and Flyway history with the baseline.
-  CI tests a reconstructed/synthetic legacy schema, not the live database.
+  CI generates the previous `master` schema using that version's Hibernate mappings, then tests the baseline and forward migration. This still does not replace testing against a restored copy of the actual production database.
 - Audit existing invoice IDs for duplicates and NULL values before applying
   uniqueness constraints; preserve every historical invoice and purchase.
 - Verify that Flyway's baseline-version=1 behavior fits the actual schema.
@@ -81,7 +81,7 @@ The branch CI checks:
 - Java 21 Maven tests and packaging with PostgreSQL
 - Angular production compilation and unit tests
 - Fresh PostgreSQL Flyway migration and a repeated migration
-- Synthetic legacy database upgrade with preserved invoice
+- Previous-version Hibernate schema upgrade with preserved invoice and sequence initialization
 - Spring Boot startup with Hibernate schema validation
 - Docker backend/frontend image builds and Compose validation
 - Nginx-to-backend request routing and database persistence across recreation
