@@ -21,6 +21,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -31,7 +34,15 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
+import jakarta.xml.bind.ValidationException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -97,6 +108,113 @@ class UserEndpointTest implements TestData {
 
 
 
+
+    /**
+     * A request can pass JWT authorization just before another administrator
+     * removes its acting account. The service must reject that stale identity
+     * before it changes the remaining administrator.
+     */
+    @Test
+    public void whenDeletedAdministratorActsWithStaleSecurityContext_thenRemainingAdminIsProtected() throws Exception {
+        ApplicationUser otherAdmin = userRepository.saveAndFlush(user);
+        ApplicationUser remainingAdmin = userRepository.getUserByEmail(ADMIN_USER);
+        try {
+            authenticateAs(ADMIN_USER);
+            userService.deleteAsAdminUser(otherAdmin.getEmail(), ADMIN_USER);
+            authenticateAs(otherAdmin.getEmail());
+
+            assertThrows(ValidationException.class,
+                () -> userService.deleteAsAdminUser(ADMIN_USER, otherAdmin.getEmail()));
+            assertThrows(ValidationException.class,
+                () -> userService.updateBlockedById(remainingAdmin.getId(), true));
+
+            ApplicationUser demotion = new ApplicationUser();
+            demotion.setId(remainingAdmin.getId());
+            assertThrows(ValidationException.class, () -> userService.updateUser(demotion, false));
+
+            ApplicationUser persisted = userRepository.findById(remainingAdmin.getId()).orElseThrow();
+            assertTrue(persisted.getAdmin());
+            assertTrue(!persisted.getBlocked());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    public void whenDemotedAdministratorActsWithStaleSecurityContext_thenRemainingAdminIsProtected() throws Exception {
+        ApplicationUser otherAdmin = userRepository.saveAndFlush(user);
+        ApplicationUser remainingAdmin = userRepository.getUserByEmail(ADMIN_USER);
+        try {
+            authenticateAs(ADMIN_USER);
+            ApplicationUser demotion = new ApplicationUser();
+            demotion.setId(otherAdmin.getId());
+            userService.updateUser(demotion, false);
+
+            authenticateAs(otherAdmin.getEmail());
+            assertThrows(ValidationException.class,
+                () -> userService.updateBlockedById(remainingAdmin.getId(), true));
+            assertThrows(ValidationException.class,
+                () -> userService.deleteAsAdminUser(ADMIN_USER, otherAdmin.getEmail()));
+
+            assertTrue(userRepository.findById(remainingAdmin.getId()).orElseThrow().getAdmin());
+            assertTrue(!userRepository.findById(remainingAdmin.getId()).orElseThrow().getBlocked());
+            assertTrue(!userRepository.findById(otherAdmin.getId()).orElseThrow().getAdmin());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    /**
+     * Two real JWT-authenticated requests attempt to delete each other.
+     * Exactly one succeeds, and the final administrator is preserved.
+     */
+    @Test
+    public void whenTwoAdministratorsDeleteEachOtherConcurrently_thenOneRemains() throws Exception {
+        ApplicationUser otherAdmin = userRepository.saveAndFlush(user);
+        String otherEmail = otherAdmin.getEmail();
+        String adminToken = jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES);
+        String otherToken = jwtTokenizer.getAuthToken(otherEmail, ADMIN_ROLES);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<Integer> first = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(delete(endpoint + "/" + otherEmail)
+                    .header(securityProperties.getAuthHeader(), adminToken))
+                    .andReturn().getResponse().getStatus();
+            });
+            Future<Integer> second = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(delete(endpoint + "/" + ADMIN_USER)
+                    .header(securityProperties.getAuthHeader(), otherToken))
+                    .andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+
+            int firstStatus = first.get(30, TimeUnit.SECONDS);
+            int secondStatus = second.get(30, TimeUnit.SECONDS);
+            boolean validOutcome = (firstStatus == HttpStatus.OK.value()
+                && (secondStatus == HttpStatus.UNAUTHORIZED.value() || secondStatus == HttpStatus.FORBIDDEN.value()))
+                || (secondStatus == HttpStatus.OK.value()
+                && (firstStatus == HttpStatus.UNAUTHORIZED.value() || firstStatus == HttpStatus.FORBIDDEN.value()));
+            assertTrue(validOutcome,
+                "Concurrent deletions should allow one success and reject the stale administrator: "
+                    + firstStatus + ", " + secondStatus);
+
+            long activeAdmins = userRepository.findAll().stream()
+                .filter(account -> account.getAdmin() && !account.getBlocked()).count();
+            assertEquals(1L, activeAdmins);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private void authenticateAs(String email) {
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(email, null,
+                AuthorityUtils.createAuthorityList("ROLE_ADMIN", "ROLE_USER")));
+    }
 
     @Test
     public void whenDeleteRequestSpoofsActingUser_thenActualAdministratorCanDeleteTarget() throws Exception {
