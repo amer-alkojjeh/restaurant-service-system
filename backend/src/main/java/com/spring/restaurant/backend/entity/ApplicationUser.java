@@ -136,12 +136,9 @@ public class ApplicationUser {
         return "ApplicationUser{" +
             "id=" + id +
             ", admin=" + admin +
-            ", firstName='" + firstName + '\'' +
-            ", lastName='" + lastName + '\'' +
-            ", ssnr=" + ssnr +
-            ", email='" + email + '\'' +
+            ", personalDetails='[REDACTED]'" +
             ", password='[REDACTED]'" +
-            ", blocked='" + blocked + '\'' +
+            ", blocked=" + blocked +
             '}';
     }
 
