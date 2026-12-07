@@ -5,7 +5,7 @@ import {BillService} from '../../../../services/bill.service';
 import {DishService} from '../../../../services/dish.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Reservation} from 'src/app/dtos/reservation';
-import {DatePipe, formatDate, NgForOf, NgIf} from '@angular/common';
+import {DatePipe, NgForOf, NgIf} from '@angular/common';
 import {Bill} from 'src/app/dtos/bill';
 import {TimeUtilsService} from 'src/app/services/time-utils.service';
 import {finalize, take} from 'rxjs';
@@ -94,7 +94,7 @@ export class BillingAddComponent implements OnInit {
     console.log(invoiceId);
     let bill: Bill = new Bill(undefined, invoiceId, undefined, undefined, dateTime, undefined, dishes, undefined, null);
     if (this.reservation) {
-      bill.reservationStartedAt = formatDate(Date.parse(this.reservation.startDateTime), 'medium', 'en-US', '+0200');
+      bill.reservationStartedAt = this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
       bill.servedTables = this.reservedTablesAsString;
     }
     this.billService.buyDishes(bill).subscribe({
