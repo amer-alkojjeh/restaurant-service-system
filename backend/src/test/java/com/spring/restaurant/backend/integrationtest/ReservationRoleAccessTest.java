@@ -121,6 +121,52 @@ class ReservationRoleAccessTest implements TestData {
     }
 
     @Test
+    void waiterCanFilterWithoutOptionalCriteria() throws Exception {
+        RestaurantTable table = createTable();
+        long id = objectMapper.readTree(createAsAdmin(newReservation(table))
+            .getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(asWaiter(get(FILTER_RESERVATIONS_BASE_URI)
+                .param("guestName", "")
+                .param("startDateTime", "")
+                .param("endDateTime", "")
+                .param("tableNum", "")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
+    void waiterCanFilterWithOnlyDateOrTableCriteria() throws Exception {
+        RestaurantTable table = createTable();
+        long id = objectMapper.readTree(createAsAdmin(newReservation(table))
+            .getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(asWaiter(get(FILTER_RESERVATIONS_BASE_URI)
+                .param("guestName", "")
+                .param("startDateTime", "2099-05-01T11:00:00")
+                .param("endDateTime", "")
+                .param("tableNum", "")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(id));
+
+        mockMvc.perform(asWaiter(get(FILTER_RESERVATIONS_BASE_URI)
+                .param("guestName", "")
+                .param("startDateTime", "")
+                .param("endDateTime", "2099-05-01T15:00:00")
+                .param("tableNum", "")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(id));
+
+        mockMvc.perform(asWaiter(get(FILTER_RESERVATIONS_BASE_URI)
+                .param("guestName", "")
+                .param("startDateTime", "")
+                .param("endDateTime", "")
+                .param("tableNum", "9915")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
     void waiterCanReadReservationDetails() throws Exception {
         RestaurantTable table = createTable();
         long id = objectMapper.readTree(createAsAdmin(newReservation(table))
