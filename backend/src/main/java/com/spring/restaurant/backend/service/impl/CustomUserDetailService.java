@@ -114,6 +114,9 @@ public class CustomUserDetailService implements UserService {
 
     @Override
     public int updatePassword(Long id, String password) {
+        if (password == null || password.isBlank() || password.length() < 8) {
+            throw new IllegalArgumentException("Password must contain at least 8 nonblank characters.");
+        }
         Optional<ApplicationUser> user = userRepository.findById(id);
         if (user.isPresent()) {
             LOGGER.debug("Change the password of a user with the id {}", id);
@@ -127,6 +130,9 @@ public class CustomUserDetailService implements UserService {
 
     @Override
     public int updateBlockedById(Long id, Boolean blocked) throws ValidationException {
+        if (blocked == null) {
+            throw new IllegalArgumentException("Blocked status must be provided.");
+        }
         LOGGER.debug("Changes the blocked value of a user with the id {} to {}", id,blocked);
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         ApplicationUser user = findApplicationUserById(id);
