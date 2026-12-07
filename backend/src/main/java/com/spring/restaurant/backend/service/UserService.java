@@ -90,7 +90,7 @@ public interface UserService extends UserDetailsService {
      * @param user  the user with new information
      * @throws ValidationException will be thrown if an admin tries to change his own admin status
      */
-    void updateUser(ApplicationUser user) throws ValidationException;
+    void updateUser(ApplicationUser user, Boolean requestedAdmin) throws ValidationException;
 
     /**
      * Find a application user based on the id
