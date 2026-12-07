@@ -26,9 +26,9 @@ export class BillService {
   /**
    * Loads all bills from the backend
    */
-  getBills(): Observable<Bill[]> {
+  getBills(): Observable<BillSummary[]> {
     console.log('Get all bills');
-    return this.httpClient.get<Bill[]>(this.billsBaseUri);
+    return this.httpClient.get<BillSummary[]>(this.billsBaseUri);
   }
 
   /**
