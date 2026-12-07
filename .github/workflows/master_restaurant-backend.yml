@@ -1,9 +1,8 @@
 name: Build and deploy backend to Azure Web App
 
+# Deployment requires an explicit Actions workflow_dispatch invocation.
+# Merge and pull-request events must not deploy into Azure.
 on:
-  push:
-    branches:
-      - master
   workflow_dispatch:
 
 jobs:
