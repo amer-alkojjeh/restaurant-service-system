@@ -50,4 +50,13 @@ describe('TimeUtilsService', () => {
     expect(service.getEndTimeByStartTimeAndOffsetInMinutes('23:30', 30)).toBe('23:59');
   });
 
+  it('should create a Vienna-local timestamp without a UTC suffix', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-01-15T12:34:56.789Z'));
+
+    expect(service.getCurrentLocalDateTimeAsIsoString()).toBe('2026-01-15T13:34:56.789');
+
+    jasmine.clock().uninstall();
+  });
+
 });
