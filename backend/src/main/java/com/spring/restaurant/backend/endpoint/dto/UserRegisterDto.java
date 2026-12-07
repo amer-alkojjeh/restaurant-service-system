@@ -85,11 +85,8 @@ public class UserRegisterDto {
     public String toString() {
         return "UserRegisterDto{" +
             "id=" + id +
-            ", email='" + email + '\'' +
+            ", personalDetails='[REDACTED]'" +
             ", password='[REDACTED]'" +
-            ", firstName='" + firstName + '\'' +
-            ", lastName='" + lastName + '\'' +
-            ", ssnr=" + ssnr +
             ", admin=" + admin +
             ", blocked=" + blocked +
             '}';
