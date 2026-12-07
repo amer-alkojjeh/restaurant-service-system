@@ -339,6 +339,86 @@ class RestaurantTableEndpointTest implements TestData {
     }
 
     @Test
+    void givenMultiTableFutureReservation_whenDeactivatingOneTable_thenConflictAndBookingPreserved() throws Exception {
+        RestaurantTable first = tableRepository.save(table);
+        RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(first.getTableNum() + 1)
+            .withSeatCount(4)
+            .withActive(true)
+            .withPosDescription("Second table")
+            .build());
+
+        LocalDateTime start = LocalDateTime.now().plusDays(3).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        Reservation booking = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Multi-table booking")
+            .withNumberOfGuests(6)
+            .withStartDateTime(start)
+            .withEndDateTime(start.plusHours(1))
+            .withTables(new HashSet<>(Arrays.asList(first, second)))
+            .build());
+
+        RestaurantTableStatusDto update = new RestaurantTableStatusDto();
+        update.setId(first.getId());
+        update.setActive(false);
+
+        MvcResult result = mockMvc.perform(patch(TABLE_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(update))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getResponse().getStatus());
+        assertTrue(result.getResponse().getContentAsString().contains("future reservation uses multiple tables"));
+        assertTrue(tableRepository.findById(first.getId()).orElseThrow().getActive());
+        assertTrue(tableRepository.findById(second.getId()).orElseThrow().getActive());
+        Reservation preserved = reservationRepository.findById(booking.getId()).orElseThrow();
+        assertEquals(2, preserved.getRestaurantTables().size());
+    }
+
+    @Test
+    void givenSingleAndMultiTableFutureReservations_whenDeactivationRejected_thenNoneAreDeleted() throws Exception {
+        RestaurantTable first = tableRepository.save(table);
+        RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(first.getTableNum() + 1)
+            .withSeatCount(4)
+            .withActive(true)
+            .withPosDescription("Second table")
+            .build());
+        LocalDateTime start = LocalDateTime.now().plusDays(4).withHour(11).withMinute(0).withSecond(0).withNano(0);
+
+        Reservation single = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Single-table booking")
+            .withNumberOfGuests(2)
+            .withStartDateTime(start)
+            .withEndDateTime(start.plusHours(1))
+            .withTables(new HashSet<>(List.of(first)))
+            .build());
+        Reservation multi = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Multi-table booking")
+            .withNumberOfGuests(6)
+            .withStartDateTime(start.plusHours(2))
+            .withEndDateTime(start.plusHours(3))
+            .withTables(new HashSet<>(Arrays.asList(first, second)))
+            .build());
+
+        RestaurantTableStatusDto update = new RestaurantTableStatusDto();
+        update.setId(first.getId());
+        update.setActive(false);
+
+        MvcResult result = mockMvc.perform(patch(TABLE_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(update))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getResponse().getStatus());
+        assertTrue(tableRepository.findById(first.getId()).orElseThrow().getActive());
+        assertTrue(reservationRepository.findById(single.getId()).isPresent());
+        assertEquals(2, reservationRepository.findById(multi.getId()).orElseThrow().getRestaurantTables().size());
+        assertEquals(2, reservationRepository.count());
+    }
+
+    @Test
     void givenTableWithPastAndFutureReservations_whenDeactivated_thenOnlyFutureReservationIsDeleted() throws Exception {
         RestaurantTable savedTable = tableRepository.save(table);
 
