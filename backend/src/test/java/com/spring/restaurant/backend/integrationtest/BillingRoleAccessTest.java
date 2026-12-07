@@ -15,6 +15,7 @@ import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.repository.UserRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,11 @@ class BillingRoleAccessTest implements TestData {
 
     @BeforeEach
     void resetBillingFixtures() {
+        cleanBillingFixtures();
+    }
+
+    @AfterEach
+    void cleanBillingFixtures() {
         purchaseRepository.deleteAll();
         billRepository.deleteAll();
         dishRepository.deleteAll();
