@@ -66,7 +66,7 @@ export class BillingComponent implements OnInit {
    * get a pdf of bill
    * @param invoiceId of the invoice
    */
-  getInvoicePDF(invoiceId: number) {
+  getInvoicePDF(invoiceId: string) {
     this.billService.getInvoicePdf(invoiceId).subscribe({
       next: (res) => {
         const byteCharacters = atob(res.pdf);
