@@ -79,9 +79,14 @@ public class SimpleBillService implements BillService {
             catalogDishes.put(dish.getId(), dish);
         }
 
-        // Allocate the invoice number inside the transaction using a database sequence.
-        // This is concurrency-safe and avoids JavaScript number precision loss.
-        bill.setInvoiceId(billRepository.nextInvoiceId());
+        // New clients omit the invoice number and use the database sequence.
+        // Legacy clients may still supply a matching identifier through the
+        // compatibility endpoint; the unique database constraint remains authoritative.
+        if (bill.getInvoiceId() == null) {
+            bill.setInvoiceId(billRepository.nextInvoiceId());
+        } else if (billRepository.findByInvoiceId(bill.getInvoiceId()) != null) {
+            throw new ValidationException("An invoice with this number already exists.");
+        }
 
         List<Purchase> purchasesToSave = new java.util.ArrayList<>();
         for (Dish requestedDish : requestedDishes) {
