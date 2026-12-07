@@ -59,11 +59,8 @@ public class ApplicationUserDto {
     public String toString() {
         return "ApplicationUserDto{" +
             "id=" + id +
-            ", email='" + email + '\'' +
-            ", firstName='" + firstName + '\'' +
-            ", lastName='" + lastName + '\'' +
+            ", personalDetails='[REDACTED]'" +
             ", admin=" + admin +
-            ", ssnr=" + ssnr +
             '}';
     }
 
