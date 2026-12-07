@@ -10,7 +10,7 @@ import java.util.Objects;
 public class BillDto {
     private Long id;
 
-    private Long invoiceId;
+    private String invoiceId;
 
     private byte[] pdf;
 
@@ -37,11 +37,11 @@ public class BillDto {
         this.id = id;
     }
 
-    public Long getInvoiceId() {
+    public String getInvoiceId() {
         return invoiceId;
     }
 
-    public void setInvoiceId(Long invoiceId) {
+    public void setInvoiceId(String invoiceId) {
         this.invoiceId = invoiceId;
     }
 
