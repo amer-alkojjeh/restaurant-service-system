@@ -60,7 +60,6 @@ public class RestaurantTableEndpoint {
     @PostMapping
     @Operation(summary = "Add a new table")
     public RestaurantTableDto add(@Valid @RequestBody RestaurantTableDto tableDto) {
-        LOGGER.info("POST " + PATH + " message body: {}", tableDto);
         return restaurantTableMapper.restaurantTableEntityToDto(restaurantTableService.add(restaurantTableMapper.restaurantTableDtoToEntity(tableDto)));
     }
 
@@ -74,7 +73,6 @@ public class RestaurantTableEndpoint {
     @PutMapping
     @Operation(summary = "Update an existing table")
     public RestaurantTableDto update(@Valid @RequestBody RestaurantTableDto tableDto) {
-        LOGGER.info("PUT " + PATH + " message body: {}", tableDto);
         return restaurantTableMapper.restaurantTableEntityToDto(restaurantTableService.update(restaurantTableMapper.restaurantTableDtoToEntity(tableDto)));
     }
 
