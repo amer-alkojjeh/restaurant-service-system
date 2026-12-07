@@ -1,13 +1,9 @@
 name: Azure Static Web Apps CI/CD
 
+# Deployment requires an explicit Actions workflow_dispatch invocation.
+# Merge and pull-request events must not deploy into Azure.
 on:
-  push:
-    branches:
-      - master
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-    branches:
-      - master
+  workflow_dispatch:
 
 jobs:
   build_and_deploy_job:
