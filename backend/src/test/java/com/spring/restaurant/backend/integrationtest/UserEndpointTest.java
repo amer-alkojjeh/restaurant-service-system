@@ -217,6 +217,19 @@ class UserEndpointTest implements TestData {
     }
 
     @Test
+    public void whenDeletingNonexistentAccount_thenNotFoundAndNoUsersRemoved() throws Exception {
+        long initialCount = userRepository.count();
+
+        MvcResult result = mockMvc.perform(delete(endpoint + "/missing@example.invalid")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), result.getResponse().getStatus());
+        assertEquals(initialCount, userRepository.count());
+        assertTrue(userRepository.getUserByEmail(ADMIN_USER).getAdmin());
+    }
+
+    @Test
     public void whenDeleteRequestSpoofsActingUser_thenActualAdministratorCanDeleteTarget() throws Exception {
         MvcResult result = mockMvc.perform(delete(endpoint + "/" + DEFAULT_USER)
             .param("userPerformingAction", DEFAULT_USER)
@@ -292,6 +305,29 @@ class UserEndpointTest implements TestData {
 
         assertEquals(HttpStatus.FORBIDDEN.value(), result.getResponse().getStatus());
         assertTrue(userRepository.findById(administrator.getId()).orElseThrow().getAdmin());
+    }
+
+    @Test
+    public void whenUpdatingWithoutUserId_thenBadRequestAndAccountsRemainUnchanged() throws Exception {
+        ApplicationUser administrator = userRepository.getUserByEmail(ADMIN_USER);
+        long initialCount = userRepository.count();
+        String originalName = administrator.getFirstName();
+        String payload = objectMapper.writeValueAsString(java.util.Map.of(
+            "firstName", "Unexpected",
+            "admin", false
+        ));
+
+        MvcResult result = mockMvc.perform(put(endpoint)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(payload)
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+        assertEquals(initialCount, userRepository.count());
+        ApplicationUser persisted = userRepository.findById(administrator.getId()).orElseThrow();
+        assertTrue(persisted.getAdmin());
+        assertEquals(originalName, persisted.getFirstName());
     }
 
     @Test
