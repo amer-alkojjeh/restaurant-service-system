@@ -4,16 +4,16 @@ import {Bill} from '../../../dtos/bill';
 import {BillService} from '../../../services/bill.service';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {BillingAddComponent} from './billing-add/billing-add.component';
-import {DatePipe, NgForOf} from '@angular/common';
+import {NgForOf} from '@angular/common';
 import {RouterLink, RouterLinkActive} from '@angular/router';
+import {TimeUtilsService} from '../../../services/time-utils.service';
 
 @Component({
   selector: 'app-billing',
   templateUrl: './billing.component.html',
   standalone: true,
   imports: [
-    DatePipe,
-    NgForOf,
+        NgForOf,
     RouterLinkActive,
     RouterLink
   ],
@@ -24,7 +24,7 @@ export class BillingComponent implements OnInit {
   error: boolean = false;
   errorMessage: string = '';
 
-  constructor(private alertService: AlertService, private billService: BillService, private modalService: NgbModal) {
+  constructor(private alertService: AlertService, private billService: BillService, private modalService: NgbModal, private timeUtilsService: TimeUtilsService) {
   }
 
   bills: Bill[];
@@ -66,6 +66,10 @@ export class BillingComponent implements OnInit {
    * get a pdf of bill
    * @param invoiceId of the invoice
    */
+  formatPaidAt(paidAt: string): string {
+    return this.timeUtilsService.formatRestaurantLocalDateTime(paidAt);
+  }
+
   getInvoicePDF(invoiceId: string) {
     this.billService.getInvoicePdf(invoiceId).subscribe({
       next: (res) => {
