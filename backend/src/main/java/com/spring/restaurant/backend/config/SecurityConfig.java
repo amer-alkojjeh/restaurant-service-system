@@ -5,6 +5,7 @@ import com.spring.restaurant.backend.security.JwtAuthenticationFilter;
 import com.spring.restaurant.backend.security.JwtAuthorizationFilter;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import com.spring.restaurant.backend.service.UserService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,6 +27,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -39,15 +41,22 @@ public class SecurityConfig {
     private final RequestMatcher whiteListedRequests;
     private final SecurityProperties securityProperties;
     private final JwtTokenizer jwtTokenizer;
+    private final List<String> corsAllowedOrigins;
 
     public SecurityConfig(UserService userService,
                           PasswordEncoder passwordEncoder,
                           SecurityProperties securityProperties,
-                          JwtTokenizer jwtTokenizer) {
+                          JwtTokenizer jwtTokenizer,
+                          @Value("${CORS_ALLOWED_ORIGINS:}") String corsAllowedOrigins) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.securityProperties = securityProperties;
         this.jwtTokenizer = jwtTokenizer;
+        this.corsAllowedOrigins = Arrays.stream(corsAllowedOrigins.split(","))
+            .map(String::trim)
+            .filter(origin -> !origin.isEmpty())
+            .distinct()
+            .toList();
 
         this.whiteListedRequests = new OrRequestMatcher(
             securityProperties.getWhiteList().stream()
@@ -83,7 +92,11 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowedOrigins(List.of("*"));
+        // A same-origin frontend behind Nginx needs no CORS allowance.
+        // Standalone clients must have their exact origins configured explicitly.
+        config.setAllowedOrigins(corsAllowedOrigins);
+        config.setAllowCredentials(false);
+        config.setMaxAge(3600L);
         config.setAllowedMethods(List.of(
             HttpMethod.GET.name(), HttpMethod.POST.name(),
             HttpMethod.PUT.name(), HttpMethod.PATCH.name(),
