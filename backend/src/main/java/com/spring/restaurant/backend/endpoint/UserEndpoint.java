@@ -107,7 +107,7 @@ public class UserEndpoint {
     @Operation(summary = "Delete user by E-mail")
     public UserRegisterDto deleteUserAsAdminByEmail(@Valid @PathVariable("email") String userToDelete,
                                                     @RequestParam(value = "userPerformingAction", required = false) String emailAdmin) {
-        LOGGER.info("DELETE /api/v1/users/{}", userToDelete);
+        LOGGER.info("DELETE /api/v1/users/{email}");
 
         try {
             try {
@@ -126,7 +126,6 @@ public class UserEndpoint {
     @Operation(summary = "Reset password of a user")
     public int resetUserPassword(@PathVariable("id") Long id, @Valid @RequestBody UserRegisterDto user) {
         LOGGER.info("PUT /api/v1/users/{}/passwordReset", id);
-        LOGGER.info(user.toString());
         try {
             return userService.updatePassword(id, user.getPassword());
         } catch (NotFoundException e) {
@@ -140,7 +139,7 @@ public class UserEndpoint {
     @PutMapping
     @Operation(summary = "Update user by Id")
     public void updateUser(@RequestBody ApplicationUserDto user) {
-        LOGGER.info("PUT /api/v1/user" + " message body: {}", user);
+        LOGGER.info("PUT /api/v1/users");
         try {
             userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user));
         } catch (ValidationException e) {
