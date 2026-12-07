@@ -38,3 +38,31 @@ BEGIN
     END IF;
 END
 $$;
+
+-- Allocate invoice identifiers in PostgreSQL so concurrent checkouts cannot
+-- collide and JavaScript clients never need to represent a 64-bit number.
+CREATE SEQUENCE IF NOT EXISTS invoice_id_seq START WITH 1 INCREMENT BY 1;
+
+DO $$
+DECLARE
+    maximum_invoice_id bigint;
+    sequence_last_value bigint;
+    sequence_was_called boolean;
+    next_invoice_id bigint;
+BEGIN
+    SELECT COALESCE(MAX(invoice_id), 0)
+      INTO maximum_invoice_id
+      FROM bill;
+
+    SELECT last_value, is_called
+      INTO sequence_last_value, sequence_was_called
+      FROM invoice_id_seq;
+
+    next_invoice_id := GREATEST(
+        maximum_invoice_id + 1,
+        CASE WHEN sequence_was_called THEN sequence_last_value + 1 ELSE sequence_last_value END
+    );
+
+    PERFORM setval('invoice_id_seq', next_invoice_id, false);
+END
+$$;
