@@ -12,8 +12,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
@@ -21,17 +23,19 @@ import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.stream.Collectors;
 
 public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
     private final SecurityProperties securityProperties;
+    private final UserDetailsService userDetailsService;
 
-    public JwtAuthorizationFilter(AuthenticationManager authenticationManager, SecurityProperties securityProperties) {
+    public JwtAuthorizationFilter(AuthenticationManager authenticationManager,
+                                  SecurityProperties securityProperties,
+                                  UserDetailsService userDetailsService) {
         super(authenticationManager);
         this.securityProperties = securityProperties;
+        this.userDetailsService = userDetailsService;
     }
 
     @Override
@@ -49,7 +53,7 @@ public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
         try {
             UsernamePasswordAuthenticationToken authToken = getAuthToken(authorizationHeader);
             SecurityContextHolder.getContext().setAuthentication(authToken);
-        } catch (IllegalArgumentException | JwtException e) {
+        } catch (IllegalArgumentException | JwtException | AuthenticationException e) {
             LOGGER.debug("Invalid authorization attempt: {}", e.getMessage());
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("Invalid authorization header or token");
@@ -97,17 +101,11 @@ public class JwtAuthorizationFilter extends BasicAuthenticationFilter {
             throw new IllegalArgumentException("Token contains no user");
         }
 
-        Object rolesClaim = claims.get("rol");
-        if (!(rolesClaim instanceof List<?> roles) || roles.isEmpty()
-            || roles.stream().anyMatch(role -> !(role instanceof String))) {
-            throw new IllegalArgumentException("Token contains invalid roles");
-        }
-
-        List<SimpleGrantedAuthority> authorities = roles.stream()
-            .map(String.class::cast)
-            .map(SimpleGrantedAuthority::new)
-            .collect(Collectors.toList());
-
-        return new UsernamePasswordAuthenticationToken(username, null, authorities);
+        // Reload the current account state and authorities on every request.
+        // This immediately invalidates access for blocked users and applies role changes
+        // without waiting for an already-issued token to expire.
+        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+        return new UsernamePasswordAuthenticationToken(
+            userDetails.getUsername(), null, userDetails.getAuthorities());
     }
 }
