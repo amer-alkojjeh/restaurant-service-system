@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import {Dish} from '../dtos/dish';
 import {Observable} from 'rxjs';
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {Globals} from '../global/globals';
 import {Bill} from '../dtos/bill';
 import {BillSummary} from '../dtos/bill-summary';
@@ -20,8 +20,11 @@ export class BillService {
   /**
    * A method to buy dishes
    */
-  buyDishes(bill: Bill): Observable<unknown[]> {
-    return this.httpClient.post<unknown[]>(this.billsBaseUri, bill);
+  buyDishes(bill: Bill, idempotencyKey?: string): Observable<unknown[]> {
+    const options = idempotencyKey
+      ? {headers: new HttpHeaders({'Idempotency-Key': idempotencyKey})}
+      : undefined;
+    return this.httpClient.post<unknown[]>(this.billsBaseUri, bill, options);
   }
 
   /**
