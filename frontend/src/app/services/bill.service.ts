@@ -35,7 +35,7 @@ export class BillService {
    * Load invoice as pdf
    * @param invoiceId id of the invoice
    */
-  getInvoicePdf(invoiceId: number): Observable<Bill> {
+  getInvoicePdf(invoiceId: string): Observable<Bill> {
     return this.httpClient.get<Bill>(this.billsBaseUri + '/' + invoiceId);
   }
 }
