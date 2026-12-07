@@ -90,7 +90,7 @@ public class BillEndpoint {
     @GetMapping(value = "/{invoiceNumber}")
     @Operation(summary = "Get bill by invoice number")
     public BillDto getBillByInvoiceNumber(@PathVariable("invoiceNumber") Long invoiceId) {
-        LOGGER.info("GET /api/v1/bills/{}", invoiceId);
+        LOGGER.info("GET /api/v1/bills/{invoiceNumber}");
         return billMapper.billToBillDto(billService.getBillByInvoiceId(invoiceId));
     }
 }
