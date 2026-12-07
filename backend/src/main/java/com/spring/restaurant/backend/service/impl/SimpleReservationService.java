@@ -49,7 +49,6 @@ public class SimpleReservationService implements ReservationService {
         Optional<Reservation> reservationOptional = reservationRepository.findById(id);
         if (reservationOptional.isPresent()) {
             Reservation foundReservation = reservationOptional.get();
-            LOGGER.debug("foundReservation: {}", foundReservation);
             return foundReservation;
         } else {
             throw new NotFoundException(String.format("Could not find reservation with id %s", id));
@@ -86,7 +85,6 @@ public class SimpleReservationService implements ReservationService {
     @Transactional
     public Reservation createReservation(Reservation reservation) {
         LOGGER.trace("createReservation(Reservation reservation)");
-        LOGGER.debug(reservation.toString());
 
         Set<RestaurantTable> tablesWithFullInformation = getTablesWithFullInformation(reservation.getRestaurantTables());
         reservation.setRestaurantTables(tablesWithFullInformation);
@@ -130,7 +128,7 @@ public class SimpleReservationService implements ReservationService {
     @Override
     @Transactional
     public Reservation updateReservation(Reservation reservation) {
-        LOGGER.debug("updateReservation({})", reservation);
+        LOGGER.debug("Update reservation with id {}", reservation.getId());
         // will throw an exception if reservation with given ID is not found:
         findOne(reservation.getId());
 
@@ -140,7 +138,6 @@ public class SimpleReservationService implements ReservationService {
         validator.validateModifiedReservation(reservation, reservationRepository, restaurantTableRepository);
 
         Reservation modifiedReservation =  reservationRepository.save(reservation);
-        LOGGER.debug("Modified reservation: {}", modifiedReservation);
         return  modifiedReservation;
     }
 
