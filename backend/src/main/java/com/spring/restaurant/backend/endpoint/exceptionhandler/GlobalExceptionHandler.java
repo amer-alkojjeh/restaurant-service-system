@@ -42,13 +42,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(value = {ValidationException.class})
     protected ResponseEntity<Object> handleNotValidationException(RuntimeException ex, WebRequest request) {
-        LOGGER.warn(ex.getMessage());
+        LOGGER.warn("Request rejected: {}", ex.getClass().getSimpleName());
         return handleExceptionInternal(ex, ex.getMessage(), new HttpHeaders(), HttpStatus.UNPROCESSABLE_ENTITY, request);
     }
 
     @ExceptionHandler(value = {DependentDataException.class})
     protected ResponseEntity<Object> handleDependentDataException(RuntimeException ex, WebRequest request) {
-        LOGGER.warn(ex.getMessage());
+        LOGGER.warn("Request rejected: {}", ex.getClass().getSimpleName());
         return handleExceptionInternal(ex, ex.getMessage(), new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
