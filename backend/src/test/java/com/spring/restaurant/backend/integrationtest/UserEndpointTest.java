@@ -3,6 +3,7 @@ package com.spring.restaurant.backend.integrationtest;
 import com.spring.restaurant.backend.basetest.TestData;
 import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.endpoint.dto.UserLoginDto;
+import com.spring.restaurant.backend.endpoint.dto.ApplicationUserDto;
 import com.spring.restaurant.backend.endpoint.dto.UserRegisterDto;
 import com.spring.restaurant.backend.endpoint.mapper.UserMapper;
 import com.spring.restaurant.backend.entity.ApplicationUser;
@@ -94,6 +95,21 @@ class UserEndpointTest implements TestData {
     }
 
 
+
+
+    @Test
+    public void givenPartialUpdateForMissingUser_whenUpdating_thenNotFound() throws Exception {
+        ApplicationUserDto userDto = new ApplicationUserDto();
+        userDto.setId(Long.MAX_VALUE);
+
+        MvcResult result = mockMvc.perform(put(endpoint)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(userDto))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), result.getResponse().getStatus());
+    }
 
     @Test
     public void getAllUsers_thenPasswordsAreNotReturned() throws Exception {
