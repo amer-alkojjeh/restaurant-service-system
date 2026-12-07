@@ -153,30 +153,31 @@ public class CustomUserDetailService implements UserService {
 
     @Override
     public void updateUser(ApplicationUser user) throws ValidationException {
+        if (user == null || user.getId() == null) {
+            throw new ValidationException("A user ID is required.");
+        }
+
         Long id = user.getId();
         LOGGER.debug("Update user with id: {}", id);
-        ApplicationUser tmp = userRepository.findById(id).orElse(null);
+        ApplicationUser existingUser = userRepository.findById(id)
+            .orElseThrow(() -> new NotFoundException("User with id " + id + " does not exist."));
+
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (tmp != null && auth.getPrincipal().equals(tmp.getEmail())) {
-            if (user.getAdmin() != tmp.getAdmin()) {
-                throw new ValidationException("You can not change your own admin status.");
-            }
+        if (auth.getPrincipal().equals(existingUser.getEmail()) && user.getAdmin() != existingUser.getAdmin()) {
+            throw new ValidationException("You can not change your own admin status.");
         }
+
         if (user.getFirstName() == null || user.getFirstName().isEmpty()) {
-            user.setFirstName(tmp.getFirstName());
+            user.setFirstName(existingUser.getFirstName());
         }
         if (user.getLastName() == null || user.getLastName().isEmpty()) {
-            user.setLastName(tmp.getLastName());
+            user.setLastName(existingUser.getLastName());
         }
-        if (user.getSsnr() == null || user.getSsnr().toString().isEmpty()) {
-            user.setSsnr(tmp.getSsnr());
+        if (user.getSsnr() == null) {
+            user.setSsnr(existingUser.getSsnr());
         }
-        // TODO: tmp != null should be checked at the beginning of ths method
-        if (tmp != null) {
-            userRepository.updateUser(id, user.getFirstName(), user.getLastName(), user.getSsnr(), user.getAdmin());
-        } else {
-            throw new NotFoundException("User with id: " + id + " doesn't exists.");
-        }
+
+        userRepository.updateUser(id, user.getFirstName(), user.getLastName(), user.getSsnr(), user.getAdmin());
     }
 
     @Override
