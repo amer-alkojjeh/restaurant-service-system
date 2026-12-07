@@ -66,7 +66,6 @@ public class BillEndpoint {
     @Operation(summary = "Get all Bills")
     public List<BillDto> getAllBills() {
         LOGGER.info("GET /api/v1/bills");
-        LOGGER.info("{}", billMapper.billsToBillDtos(billService.getAllBills()));
         return billMapper.billsToBillDtos(billService.getAllBills());
     }
 
