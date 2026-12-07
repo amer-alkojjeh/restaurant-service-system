@@ -87,7 +87,7 @@ public class RestaurantTableEndpoint {
     @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "update a tables active status")//TODO: change value maybe?
     public RestaurantTableDto setActive(@Valid @RequestBody RestaurantTableStatusDto partialUpdate) {
-        LOGGER.info("PATCH " + PATH + "message body: {}", partialUpdate);
+        LOGGER.info("PATCH " + PATH);
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setActive(restaurantTableMapper.singleFieldRestaurantTableDtoToEntity(partialUpdate)));
     }
@@ -95,7 +95,7 @@ public class RestaurantTableEndpoint {
     @PatchMapping(value = "/coordinates")
     @Operation(summary = "Get all waiters")
     public RestaurantTableDto setCoordinates(@Valid @RequestBody RestaurantTableCoordinatesDto partialUpdate) {
-        LOGGER.info("PATCH " + PATH + "/coordinates message body: {}", partialUpdate);
+        LOGGER.info("PATCH " + PATH + "/coordinates");
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setCoordinates(restaurantTableMapper.restaurantTableCoordinatesDtoToEntity(partialUpdate)));
     }
@@ -110,10 +110,6 @@ public class RestaurantTableEndpoint {
 
         LOGGER.info("GET " + PATH + "/");
         LOGGER.info("findTableSuggestion(.)");
-        LOGGER.info("idOfReservationToIgnore{}", idOfReservationToIgnore);
-        LOGGER.info("numberOfGuests: {}", numberOfGuests);
-        LOGGER.info("startDateTime: {}", startDateTime);
-        LOGGER.info("endDateTime: {}", endDateTime);
 
         LocalDateTime start;
         LocalDateTime end;
