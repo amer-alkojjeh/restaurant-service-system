@@ -20,6 +20,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -186,6 +187,85 @@ class UserEndpointTest implements TestData {
         this.mockMvc.perform(builder)
             .andExpect(MockMvcResultMatchers.status().isNotFound())
             .andDo(MockMvcResultHandlers.print());
+    }
+
+    @Test
+    public void whenBlockingWithOnlyStatusProvided_thenUpdatesAccount() throws Exception {
+        user.setAdmin(false);
+        ApplicationUser savedUser = userRepository.saveAndFlush(user);
+
+        MvcResult result = mockMvc.perform(put(endpoint + "/changeUserBlockedValue/" + savedUser.getId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"blocked\":true}")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        assertTrue(userRepository.findById(savedUser.getId()).orElseThrow().getBlocked());
+    }
+
+    @Test
+    public void whenBlockingWithoutStatus_thenBadRequestAndAccountUnchanged() throws Exception {
+        ApplicationUser savedUser = userRepository.saveAndFlush(user);
+
+        MvcResult result = mockMvc.perform(put(endpoint + "/changeUserBlockedValue/" + savedUser.getId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+        assertTrue(!userRepository.findById(savedUser.getId()).orElseThrow().getBlocked());
+    }
+
+    @Test
+    public void whenAdminAttemptsToBlockOwnAccount_thenForbiddenAndAccountUnchanged() throws Exception {
+        ApplicationUser admin = userRepository.getUserByEmail(ADMIN_USER);
+
+        MvcResult result = mockMvc.perform(put(endpoint + "/changeUserBlockedValue/" + admin.getId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"blocked\":true}")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), result.getResponse().getStatus());
+        assertTrue(!userRepository.findById(admin.getId()).orElseThrow().getBlocked());
+    }
+
+    @Test
+    public void whenResetPasswordIsMissingBlankOrTooShort_thenBadRequestAndOriginalPasswordPreserved() throws Exception {
+        user.setPassword("originalPassword");
+        ApplicationUser savedUser = userRepository.saveAndFlush(user);
+
+        for (String password : new String[]{null, "", "short", "        "}) {
+            String body = password == null ? "{}"
+                : objectMapper.writeValueAsString(java.util.Map.of("password", password));
+            MvcResult result = mockMvc.perform(put(endpoint + "/" + savedUser.getId() + "/passwordReset")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+                .andReturn();
+
+            assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+            assertEquals("originalPassword",
+                userRepository.findById(savedUser.getId()).orElseThrow().getPassword());
+        }
+    }
+
+    @Test
+    public void whenResettingPasswordWithOnlyNewPassword_thenHashIsUpdated() throws Exception {
+        user.setPassword("originalPassword");
+        ApplicationUser savedUser = userRepository.saveAndFlush(user);
+
+        MvcResult result = mockMvc.perform(put(endpoint + "/" + savedUser.getId() + "/passwordReset")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"updatedPassword123\"}")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        assertTrue(new BCryptPasswordEncoder().matches("updatedPassword123",
+            userRepository.findById(savedUser.getId()).orElseThrow().getPassword()));
     }
 
     @Test
