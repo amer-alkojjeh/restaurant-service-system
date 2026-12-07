@@ -24,7 +24,7 @@
         <tbody>
         <tr *ngFor="let bill of bills">
           <td>{{ bill.invoiceId }}</td>
-          <td>{{ bill.paidAt | date:'MMM d, y, h:mm' }}</td>
+          <td>{{ formatPaidAt(bill.paidAt) }}</td>
           <td>{{ bill.servedTables }}</td>
           <td>{{ formatPrice(bill.totalCost) }}</td>
           <td>
