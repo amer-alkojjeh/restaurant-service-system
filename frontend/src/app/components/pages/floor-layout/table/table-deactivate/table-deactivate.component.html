@@ -8,9 +8,9 @@
   <p>Are you sure you want to deactivate table {{table.tableNum}} ({{table.posDescription}})?</p>
   <div class="alert alert-danger fade show" role="alert">
     There {{reservations.length == 1 ? 'is' : 'are'}} {{reservations.length}}
-    reservation{{reservations.length > 1 ? 's' : ''}}
+    reservation{{reservations.length == 1 ? '' : 's'}}
     for this table in the future.<br />
-    Deactivating it now will also delete ALL reservations associated with it.
+    Deactivating it will remove future reservations associated with this table.
   </div>
   <div class="alert alert-info fade show" role="alert">
     You can resolve the conflicts before deactivation by clicking the button below.
@@ -44,6 +44,6 @@
     Resolve conflicts
   </button>
   <button type="button" class="btn btn-danger" (click)="deactivateTable(table.id)"
-    data-bs-dismiss="modal">Deactivate{{reservations.length > 0? ' and delete all reservations for table' : ''}}
+    data-bs-dismiss="modal">Deactivate{{reservations.length > 0? ' and remove future reservations' : ''}}
   </button>
 </div>
