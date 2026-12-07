@@ -127,17 +127,10 @@ public class Reservation {
     }
 
     public String toStringForLogging() {
-
         return "Reservation{" +
             "id=" + id +
-            ", guestName='" + guestName + '\'' +
-            ", numberOfGuests=" + numberOfGuests +
-            ", contactInformation='" + contactInformation + '\'' +
-            ", comment='" + comment + '\'' +
-            ", startDateTime=" + startDateTime +
-            ", endDateTime=" + endDateTime +
-            ", restaurantTables=" + restaurantTables +
-            ", createdAt=" + createdAt +
+            ", guestDetails='[REDACTED]'" +
+            ", tableCount=" + (restaurantTables == null ? 0 : restaurantTables.size()) +
             '}';
     }
 
