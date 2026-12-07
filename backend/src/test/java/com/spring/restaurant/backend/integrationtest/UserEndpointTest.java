@@ -189,6 +189,36 @@ class UserEndpointTest implements TestData {
     }
 
     @Test
+    public void givenExistingUserId_whenRegisteringNewUser_thenExistingAccountIsNotOverwritten() throws Exception {
+        ApplicationUser existingAdmin = userRepository.getUserByEmail(ADMIN_USER);
+        long numberOfAccountsBefore = userRepository.count();
+
+        // Simulate a registration request containing a real persisted ID for
+        // another user, while using otherwise valid new account details.
+        UserRegisterDto newUser = userMapper.applicationUserToUserRegisterDto(user);
+        newUser.setId(existingAdmin.getId());
+        newUser.setAdmin(false);
+
+        MvcResult result = mockMvc.perform(post(USER_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(newUser))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CREATED.value(), result.getResponse().getStatus());
+        assertEquals(numberOfAccountsBefore + 1, userRepository.count());
+
+        ApplicationUser unchangedAdmin = userRepository.findById(existingAdmin.getId()).orElseThrow();
+        assertEquals(ADMIN_USER, unchangedAdmin.getEmail());
+        assertTrue(unchangedAdmin.getAdmin());
+        assertEquals(existingAdmin.getSsnr(), unchangedAdmin.getSsnr());
+
+        ApplicationUser registered = userRepository.getUserByEmail(TEST_USER_EMAIL);
+        assertTrue(registered != null);
+        assertTrue(!registered.getId().equals(existingAdmin.getId()));
+    }
+
+    @Test
     public void creatingUser_then201() throws Exception {
 
         UserRegisterDto userRegisterDto = userMapper.applicationUserToUserRegisterDto(user);
