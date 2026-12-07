@@ -113,7 +113,7 @@ public class UserEndpoint {
 
         try {
             try {
-                return toSafeUserRegisterDto(userService.deleteAsAdminUser(userToDelete, emailAdmin));
+                return toSafeUserRegisterDto(userService.deleteAsAdminUser(userToDelete, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName()));
             } catch (ValidationException e) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
             }
