@@ -4,6 +4,7 @@ import {Observable} from 'rxjs';
 import {HttpClient} from '@angular/common/http';
 import {Globals} from '../global/globals';
 import {Bill} from '../dtos/bill';
+import {BillSummary} from '../dtos/bill-summary';
 
 @Injectable({
   providedIn: 'root'
