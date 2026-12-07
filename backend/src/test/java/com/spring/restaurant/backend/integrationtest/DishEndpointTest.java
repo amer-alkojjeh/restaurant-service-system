@@ -5,10 +5,13 @@ import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.endpoint.dto.DishDto;
 import com.spring.restaurant.backend.endpoint.mapper.DishMapper;
 import com.spring.restaurant.backend.entity.Dish;
+import com.spring.restaurant.backend.entity.Purchase;
 import com.spring.restaurant.backend.repository.DishRepository;
+import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +45,9 @@ public class DishEndpointTest implements TestData {
     private DishRepository dishRepository;
 
     @Autowired
+    private PurchaseRepository purchaseRepository;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -57,11 +63,35 @@ public class DishEndpointTest implements TestData {
 
     @BeforeEach
     public void beforeEach() {
+        purchaseRepository.deleteAll();
         dishRepository.deleteAll();
         dish = Dish.DishBuilder.aDish()
             .withName(TEST_DISH_NAME)
             .withPrice(TEST_DISH_PRICE)
             .build();
+    }
+
+    @AfterEach
+    public void cleanUpPurchases() {
+        purchaseRepository.deleteAll();
+    }
+
+    @Test
+    public void givenDishWithPurchaseHistory_whenDelete_thenConflictAndHistoryPreserved() throws Exception {
+        Dish persistedDish = dishRepository.save(dish);
+        Purchase purchase = new Purchase();
+        purchase.setDish(persistedDish);
+        purchase.setPaid(true);
+        purchase.setInvoiceId(87654321L);
+        Purchase persistedPurchase = purchaseRepository.save(purchase);
+
+        MvcResult result = mockMvc.perform(delete(DISH_BASE_URI + "/" + persistedDish.getId())
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getResponse().getStatus());
+        assertTrue(dishRepository.findById(persistedDish.getId()).isPresent());
+        assertTrue(purchaseRepository.findById(persistedPurchase.getId()).isPresent());
     }
 
     @Test
