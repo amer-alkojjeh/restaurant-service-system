@@ -118,8 +118,7 @@ public class UserEndpoint {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
             }
         } catch (NotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Can't Delete not existing user! No User with giving email matched in database.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User was not found.");
         }
     }
 
@@ -142,6 +141,9 @@ public class UserEndpoint {
     @Operation(summary = "Update user by Id")
     public void updateUser(@RequestBody ApplicationUserDto user) {
         LOGGER.info("PUT /api/v1/users");
+        if (user == null || user.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A user ID is required.");
+        }
         try {
             userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user), user.getAdmin());
         } catch (ValidationException e) {
