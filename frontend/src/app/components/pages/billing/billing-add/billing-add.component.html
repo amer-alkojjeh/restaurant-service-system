@@ -60,7 +60,7 @@
 
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" (click)="activeModal.dismiss()">Cancel</button>
-      <button type="button" class="btn btn-success" (click)="checkout()">Add</button>
+      <button type="button" class="btn btn-success" (click)="checkout()" [disabled]="checkoutInProgress">Add</button>
     </div>
 
   </div>
