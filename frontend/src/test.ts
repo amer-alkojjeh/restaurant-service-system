@@ -3,13 +3,16 @@ import 'zone.js/testing';
 import { getTestBed } from '@angular/core/testing';
 import { NgModule } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { RouterTestingModule } from '@angular/router/testing';
+import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import {
   BrowserDynamicTestingModule,
   platformBrowserDynamicTesting
 } from '@angular/platform-browser-dynamic/testing';
 
 @NgModule({
-  imports: [BrowserDynamicTestingModule, HttpClientTestingModule]
+  imports: [BrowserDynamicTestingModule, HttpClientTestingModule, RouterTestingModule],
+  providers: [NgbActiveModal]
 })
 class RestaurantTestingModule {}
 
