@@ -53,6 +53,23 @@ jobs:
         working-directory: backend
         run: mvn --batch-mode --no-transfer-progress clean verify
 
+
+  container-images:
+    name: Container and Compose verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Build backend image
+        run: docker build --tag restaurant-backend:ci ./backend
+
+      - name: Build frontend image
+        run: docker build --tag restaurant-frontend:ci ./frontend
+
   frontend:
     name: Frontend verification
     runs-on: ubuntu-latest
