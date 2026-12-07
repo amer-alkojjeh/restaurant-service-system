@@ -96,12 +96,25 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Boolean active = partialUpdate.getActive();
         LOGGER.debug("set active of table with id {} to {}", id, active);
         RestaurantTable tableFound = findTableForUpdate(id);
-        if (!partialUpdate.getActive() && restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id) >= 1L) {
-            //TODO: decide if there should be two deactivate methods: "safe" and regular deactivate (latter deleting all assigned tables)
-            //throw new DependentDataException("Cannot deactivate table: There are still bookings for this table in the future!");
-            List<Long> reservationIds = restaurantTableRepository.findReservationIdsOfReservationsInFutureForTableWithId(id);
-            if (!reservationIds.isEmpty()) {
-                for(Long resId : reservationIds) reservationService.deleteReservationById(resId);
+        if (!partialUpdate.getActive()) {
+            List<Long> reservationIds =
+                restaurantTableRepository.findReservationIdsOfReservationsInFutureForTableWithId(id);
+
+            // A reservation spanning several tables must not disappear merely because
+            // one of its tables is deactivated. Reject the operation before deleting
+            // ANY reservations, so callers can reassign or cancel the booking explicitly.
+            for (Long reservationId : reservationIds) {
+                Reservation reservation = reservationService.findOne(reservationId);
+                if (reservation.getRestaurantTables().size() > 1) {
+                    throw new DependentDataException(
+                        "Cannot deactivate table: a future reservation uses multiple tables. "
+                            + "Reassign or cancel that reservation first.");
+                }
+            }
+
+            // Preserve the established behavior for reservations involving this table alone.
+            for (Long reservationId : reservationIds) {
+                reservationService.deleteReservationById(reservationId);
             }
         }
         tableFound.setActive(active);
