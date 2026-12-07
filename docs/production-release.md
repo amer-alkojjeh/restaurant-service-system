@@ -68,6 +68,9 @@ only when necessary; the same-origin Docker deployment needs no allowance.
   CI generates the previous `master` schema using that version's Hibernate mappings, then tests the baseline and forward migration. This still does not replace testing against a restored copy of the actual production database.
 - Audit existing invoice IDs for duplicates and NULL values before applying
   uniqueness constraints; preserve every historical invoice and purchase.
+- Verify that V2 initializes `invoice_id_seq` above the highest historical invoice.
+  New invoice numbers are allocated by PostgreSQL; API clients handle them as
+  decimal strings to preserve 64-bit precision.
 - Verify that Flyway's baseline-version=1 behavior fits the actual schema.
 - Rehearse upgrade, application startup and rollback/recovery on a disposable
   copy of the real database. Never run the archived destructive V0 reset.
