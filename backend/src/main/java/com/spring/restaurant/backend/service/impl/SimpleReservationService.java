@@ -83,6 +83,7 @@ public class SimpleReservationService implements ReservationService {
 
 
     @Override
+    @Transactional
     public Reservation createReservation(Reservation reservation) {
         LOGGER.trace("createReservation(Reservation reservation)");
         LOGGER.debug(reservation.toString());
@@ -145,22 +146,36 @@ public class SimpleReservationService implements ReservationService {
 
     private Set<RestaurantTable> getTablesWithFullInformation(Set<RestaurantTable> tablesWithJustIdFilled){
 
-        // TODO refactor
-        if(null == tablesWithJustIdFilled){
+        if (tablesWithJustIdFilled == null || tablesWithJustIdFilled.isEmpty()) {
             throw new ValidationException("The reservation must contain tables.");
         }
 
-        Set<RestaurantTable> tablesWithFullInformation = new HashSet<RestaurantTable>();
+        List<Long> tableIds = tablesWithJustIdFilled.stream()
+            .map(RestaurantTable::getId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .sorted()
+            .toList();
 
-        for(RestaurantTable t:tablesWithJustIdFilled){
-            Optional<RestaurantTable> tableWithInformation = restaurantTableRepository.findById(t.getId());
-            if(tableWithInformation.isPresent()){
-                tablesWithFullInformation.add(tableWithInformation.get());
-            }else{
-                throw new ValidationException("Table with id=" + t.getId() + " not found.");
+        if (tableIds.size() != tablesWithJustIdFilled.size()) {
+            throw new ValidationException("Every selected table must have a valid ID.");
+        }
+
+        // Acquire locks in ascending ID order to serialize overlapping booking attempts
+        // and reduce the risk of deadlocks when a reservation uses multiple tables.
+        List<RestaurantTable> lockedTables = restaurantTableRepository.findAllByIdInForUpdate(tableIds);
+        if (lockedTables.size() != tableIds.size()) {
+            Set<Long> foundIds = new HashSet<>();
+            for (RestaurantTable table : lockedTables) {
+                foundIds.add(table.getId());
+            }
+            for (Long tableId : tableIds) {
+                if (!foundIds.contains(tableId)) {
+                    throw new ValidationException("Table with id=" + tableId + " not found.");
+                }
             }
         }
 
-        return tablesWithFullInformation;
+        return new HashSet<>(lockedTables);
     }
 }

@@ -26,7 +26,7 @@ public class RestaurantTable {
     @Column(nullable =  false)
     private Boolean active;
 
-    @ManyToMany(mappedBy = "restaurantTables", cascade = CascadeType.REMOVE)
+    @ManyToMany(mappedBy = "restaurantTables")
     private Set<Reservation> reservations;
 
     @OneToOne(cascade = {CascadeType.ALL})

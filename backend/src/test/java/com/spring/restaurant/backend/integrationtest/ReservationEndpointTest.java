@@ -25,8 +25,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -219,6 +221,25 @@ public class ReservationEndpointTest implements TestData {
         return validReservation;
     }
 
+
+    @Test
+    @Transactional
+    public void whenLockingSelectedTables_thenLocksAreReturnedInStableIdOrder() {
+        RestaurantTable firstTable = new RestaurantTable(validRestaurantTable);
+        firstTable.setTableNum(91001L);
+        RestaurantTable secondTable = new RestaurantTable(validRestaurantTable);
+        secondTable.setTableNum(91002L);
+
+        firstTable = restaurantTableRepository.save(firstTable);
+        secondTable = restaurantTableRepository.save(secondTable);
+
+        List<RestaurantTable> lockedTables = restaurantTableRepository.findAllByIdInForUpdate(
+            List.of(secondTable.getId(), firstTable.getId()));
+
+        assertEquals(2, lockedTables.size());
+        assertEquals(firstTable.getId(), lockedTables.get(0).getId());
+        assertEquals(secondTable.getId(), lockedTables.get(1).getId());
+    }
 
     @Test
     public void givenNothing_whenPostValid_then201AndAllValuesSet() throws Exception {
@@ -464,7 +485,7 @@ public class ReservationEndpointTest implements TestData {
         restaurantTableRepository.save(validRestaurantTable);
 
         Reservation reservation = getValidReservation();
-        LocalDateTime startDateTime = LocalDateTime.now();
+        LocalDateTime startDateTime = LocalDateTime.now(ZoneId.of("Europe/Vienna"));
         reservation.setStartDateTime(startDateTime.minusSeconds(1));
 
         performPostForInvalidReservationAndAssertValidationError(reservation);

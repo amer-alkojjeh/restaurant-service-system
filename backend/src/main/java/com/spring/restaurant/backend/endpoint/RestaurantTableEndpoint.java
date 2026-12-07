@@ -86,6 +86,7 @@ public class RestaurantTableEndpoint {
     }
 
     @PatchMapping
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "update a tables active status")//TODO: change value maybe?
     public RestaurantTableDto setActive(@Valid @RequestBody RestaurantTableStatusDto partialUpdate) {
         LOGGER.info("PATCH " + PATH + "message body: {}", partialUpdate);

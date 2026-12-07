@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.Mockito.*;
+import java.util.Collections;
 
 class SimpleRestaurantTableServiceTest {
 
@@ -88,7 +89,7 @@ class SimpleRestaurantTableServiceTest {
             .build();
 
         RestaurantTable inputCopy = new RestaurantTable(tableInput);
-        when(restaurantTableRepository.getOne(1L)).thenReturn(inputCopy);
+        when(restaurantTableRepository.findAllByIdInForUpdate(Collections.singletonList(1L))).thenReturn(List.of(inputCopy));
         RestaurantTable tableUpdate = RestaurantTable.RestaurantTableBuilder.aTable()
             .withId(1L)
             .withTableNum(200L)
@@ -96,7 +97,7 @@ class SimpleRestaurantTableServiceTest {
             .withPosDescription("nowhere")
             .withActive(true)
             .build();
-        when(restaurantTableRepository.save(tableUpdate)).thenReturn(tableUpdate);
+        when(restaurantTableRepository.save(inputCopy)).thenReturn(inputCopy);
 
         RestaurantTable tableOutput = restaurantTableService.update(tableUpdate);
         assertNotEquals(tableInput, tableOutput);

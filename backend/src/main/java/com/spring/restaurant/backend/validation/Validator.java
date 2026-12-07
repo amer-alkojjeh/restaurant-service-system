@@ -16,6 +16,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.lang.invoke.MethodHandles;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 // https://www.baeldung.com/javax-validation
@@ -33,7 +34,14 @@ public class Validator {
     private static final Logger LOGGER = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
 
+    private static final ZoneId RESTAURANT_TIME_ZONE = ZoneId.of("Europe/Vienna");
+
     private void performCommonReservationValidation(Reservation reservation, ReservationRepository reservationRepository, RestaurantTableRepository restaurantTableRepository){
+        if (reservation.getStartDateTime() != null
+            && reservation.getStartDateTime().isBefore(LocalDateTime.now(RESTAURANT_TIME_ZONE))) {
+            logErrorAndThrow(new ValidationException("The reservation start time must be in the present or future (Europe/Vienna)."));
+        }
+
         if (null == reservation.getRestaurantTables() || reservation.getRestaurantTables().isEmpty()){
             LOGGER.debug("null == reservation.getRestaurantTables() || reservation.getRestaurantTables().isEmpty()");
             logErrorAndThrow(new ValidationException(RESERVATION_DOES_NOT_CONTAIN_TABLES));

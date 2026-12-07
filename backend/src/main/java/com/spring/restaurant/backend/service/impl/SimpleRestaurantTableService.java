@@ -4,6 +4,7 @@ import com.spring.restaurant.backend.entity.Point;
 import com.spring.restaurant.backend.entity.Reservation;
 import com.spring.restaurant.backend.entity.RestaurantTable;
 import com.spring.restaurant.backend.exception.NotFoundException;
+import com.spring.restaurant.backend.exception.DependentDataException;
 import com.spring.restaurant.backend.repository.RestaurantTableRepository;
 import com.spring.restaurant.backend.service.RestaurantTableService;
 import com.spring.restaurant.backend.util.TableSuggestionStrategy;
@@ -61,7 +62,7 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     public RestaurantTable update(RestaurantTable updatedTable) {
         Long id = updatedTable.getId();
         LOGGER.debug("update table with id {}", id);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
+        RestaurantTable tableFound = findTableForUpdate(id);
         tableFound.setTableNum(updatedTable.getTableNum());
         tableFound.setSeatCount(updatedTable.getSeatCount());
         tableFound.setPosDescription(updatedTable.getPosDescription());
@@ -71,12 +72,16 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         LOGGER.debug("delete table with id {}", id);
-        //TODO: decide if there should be another two delete methods: "safe" and regular delete
-        /*Long reservationsInFutureUsingTable = restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id);
-        if (restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id) >= 1L)
-            throw new DependentDataException("Delete failed: There are still bookings for this table in the future!");*/
+        findTableForUpdate(id);
+
+        if (restaurantTableRepository.countReservationsForTable(id) > 0) {
+            throw new DependentDataException(
+                "Cannot delete table: reservation history references this table. Deactivate it instead.");
+        }
+
         restaurantTableRepository.deleteById(id);
     }
 
@@ -86,7 +91,7 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Long id = partialUpdate.getId();
         Boolean active = partialUpdate.getActive();
         LOGGER.debug("set active of table with id {} to {}", id, active);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
+        RestaurantTable tableFound = findTableForUpdate(id);
         if (!partialUpdate.getActive() && restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id) >= 1L) {
             //TODO: decide if there should be two deactivate methods: "safe" and regular deactivate (latter deleting all assigned tables)
             //throw new DependentDataException("Cannot deactivate table: There are still bookings for this table in the future!");
@@ -97,6 +102,16 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         }
         tableFound.setActive(active);
         return restaurantTableRepository.save(tableFound);
+    }
+
+
+    private RestaurantTable findTableForUpdate(Long id) {
+        List<RestaurantTable> lockedTables = restaurantTableRepository.findAllByIdInForUpdate(
+            Collections.singletonList(id));
+        if (lockedTables.isEmpty()) {
+            throw new NotFoundException(String.format("Could not find table with id %s", id));
+        }
+        return lockedTables.get(0);
     }
 
     @Override
@@ -145,6 +160,11 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
                 .withPosDescription(tableFound.getPosDescription())
                 .withSeatCount(tableFound.getSeatCount())
                 .build();
+
+            Point sourceCoordinates = tableFound.getCenterCoordinates();
+            if (sourceCoordinates != null) {
+                tableClone.setCenterCoordinates(new Point(sourceCoordinates.getX(), sourceCoordinates.getY()));
+            }
 
             for (long tableNum = tableFound.getTableNum() + 1; tableNum < Long.MAX_VALUE; tableNum++) {
                 if (restaurantTableRepository.findNumberOfTablesWithTableNum(tableNum) == 0) {
