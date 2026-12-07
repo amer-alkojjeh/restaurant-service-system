@@ -5,7 +5,7 @@ import {BillService} from '../../../../services/bill.service';
 import {DishService} from '../../../../services/dish.service';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {Reservation} from 'src/app/dtos/reservation';
-import {DatePipe, NgForOf, NgIf} from '@angular/common';
+import {NgForOf, NgIf} from '@angular/common';
 import {Bill} from 'src/app/dtos/bill';
 import {TimeUtilsService} from 'src/app/services/time-utils.service';
 import {finalize, take} from 'rxjs';
@@ -15,7 +15,6 @@ import {finalize, take} from 'rxjs';
   templateUrl: './billing-add.component.html',
   standalone: true,
   imports: [
-    DatePipe,
     NgIf,
     NgForOf
   ],
@@ -70,6 +69,10 @@ export class BillingAddComponent implements OnInit {
         this.alertService.error('Unable to load dishes. Please try again later.');
       }
     });
+  }
+
+  formatReservationStartTime(): string {
+    return this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
   }
 
   formatPrice(price: number): string {
