@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 
@@ -37,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 @ExtendWith(SpringExtension.class)
 @SpringBootTest
 @ActiveProfiles("test")
+@TestPropertySource(properties = "CORS_ALLOWED_ORIGINS=http://localhost:4200")
 @AutoConfigureMockMvc
 public class SecurityTest implements TestData {
 
@@ -203,6 +206,29 @@ public class SecurityTest implements TestData {
             .andReturn();
 
         assertEquals(HttpStatus.OK.value(), mvcResult.getResponse().getStatus());
+    }
+
+
+    @Test
+    public void givenUnknownOrigin_whenCorsPreflight_thenForbidden() throws Exception {
+        MvcResult result = mockMvc.perform(options(MESSAGE_BASE_URI)
+            .header("Origin", "https://untrusted.example.invalid")
+            .header("Access-Control-Request-Method", "GET"))
+            .andReturn();
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), result.getResponse().getStatus());
+    }
+
+    @Test
+    public void givenConfiguredOrigin_whenCorsPreflight_thenAllowed() throws Exception {
+        MvcResult result = mockMvc.perform(options(MESSAGE_BASE_URI)
+            .header("Origin", "http://localhost:4200")
+            .header("Access-Control-Request-Method", "GET"))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        assertEquals("http://localhost:4200",
+            result.getResponse().getHeader("Access-Control-Allow-Origin"));
     }
 
 }
