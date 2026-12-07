@@ -1,7 +1,9 @@
 package com.spring.restaurant.backend.repository;
 
 import com.spring.restaurant.backend.entity.ApplicationUser;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -37,6 +39,15 @@ public interface UserRepository extends JpaRepository<ApplicationUser, Long> {
      * @return returns all saved users
      */
     List<ApplicationUser> getAllByAdminFalse();
+
+    /**
+     * Serialize changes to administrator accounts. All service methods that
+     * delete, block, or change user roles must acquire this lock before
+     * validating the acting administrator and updating any account.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM ApplicationUser u WHERE u.admin = true ORDER BY u.id")
+    List<ApplicationUser> lockAdministrators();
 
     /**
      * This method will update a user's password.
