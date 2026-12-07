@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping(value = "/api/v1/bills")
 @Tag(name = "Bills")
-@Secured("ROLE_ADMIN")
+@Secured({"ROLE_ADMIN", "ROLE_USER"})
 @Slf4j
 public class BillEndpoint {
 
@@ -62,6 +62,7 @@ public class BillEndpoint {
      * the invoice number.
      */
     @ResponseStatus(HttpStatus.OK)
+    @Secured("ROLE_ADMIN")
     @PostMapping("/{invoiceNumber}")
     @Operation(summary = "Buy dishes using the legacy invoice route")
     public List<PurchaseDto> buyDishesLegacy(@RequestBody BillDto billDto,
