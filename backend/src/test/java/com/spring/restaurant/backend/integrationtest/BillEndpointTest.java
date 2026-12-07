@@ -134,10 +134,9 @@ class BillEndpointTest implements TestData {
         long purchasesBefore = purchaseRepository.count();
 
         BillDto billDto = new BillDto();
-        billDto.setInvoiceId("20261207123456789");
         billDto.setPaidAt(java.time.LocalDateTime.now());
 
-        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", "20261207123456789")
+        MvcResult result = mockMvc.perform(post("/api/v1/bills")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(billDto))
             .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
