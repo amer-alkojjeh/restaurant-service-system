@@ -2,7 +2,9 @@ package com.spring.restaurant.backend.service.impl;
 
 import com.spring.restaurant.backend.entity.Dish;
 import com.spring.restaurant.backend.exception.NotFoundException;
+import com.spring.restaurant.backend.exception.DependentDataException;
 import com.spring.restaurant.backend.repository.DishRepository;
+import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.service.DishService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,9 +19,11 @@ import java.util.Optional;
 public class SimpleDishService implements DishService {
     private static final Logger LOGGER = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
     private final DishRepository dishRepository;
+    private final PurchaseRepository purchaseRepository;
 
-    public SimpleDishService(DishRepository dishRepository) {
+    public SimpleDishService(DishRepository dishRepository, PurchaseRepository purchaseRepository) {
         this.dishRepository = dishRepository;
+        this.purchaseRepository = purchaseRepository;
     }
 
     @Override
@@ -58,14 +62,15 @@ public class SimpleDishService implements DishService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         LOGGER.debug("Delete dish with id {}", id);
-        Optional<Dish> foundDish = dishRepository.findById(id);
-        if (foundDish.isPresent()) {
-            dishRepository.deleteById(id);
-        } else {
-            throw new NotFoundException(String.format("Could not find dish with id={}", id));
+        if (!dishRepository.existsById(id)) {
+            throw new NotFoundException(String.format("Could not find dish with id=%s", id));
         }
-
+        if (purchaseRepository.countByDish_Id(id) > 0) {
+            throw new DependentDataException("Cannot delete dish with purchase history. Remove it from the menu instead.");
+        }
+        dishRepository.deleteById(id);
     }
 }
