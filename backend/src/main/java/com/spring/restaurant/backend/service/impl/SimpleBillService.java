@@ -6,6 +6,7 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.spring.restaurant.backend.entity.*;
+import com.spring.restaurant.backend.exception.CheckoutConflictException;
 import com.spring.restaurant.backend.repository.BillRepository;
 import com.spring.restaurant.backend.repository.BillRepository.BillSummaryProjection;
 import com.spring.restaurant.backend.repository.DishRepository;
@@ -25,13 +26,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
@@ -59,6 +66,12 @@ public class SimpleBillService implements BillService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public List<Purchase> buyDishes(Bill bill) throws ValidationException {
+        return buyDishes(bill, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<Purchase> buyDishes(Bill bill, String idempotencyKey) throws ValidationException {
         if (bill == null) {
             throw new ValidationException("Invoice details are required.");
         }
@@ -76,6 +89,36 @@ public class SimpleBillService implements BillService {
         // Checkout always creates a new bill. A client-supplied persisted row ID
         // must never turn a new checkout into an update of an existing invoice.
         bill.setId(null);
+
+        if (idempotencyKey != null) {
+            UUID checkoutUuid;
+            try {
+                checkoutUuid = UUID.fromString(idempotencyKey);
+            } catch (IllegalArgumentException ex) {
+                throw new ValidationException("A valid checkout UUID is required.");
+            }
+            if (!checkoutUuid.toString().equals(idempotencyKey)) {
+                throw new ValidationException("A canonical checkout UUID is required.");
+            }
+
+            // Lock by request identity before querying for an existing invoice.
+            // This serializes overlapping submissions across application instances,
+            // including the first one (which has no bill row yet).
+            long lockId = checkoutUuid.getMostSignificantBits() ^ checkoutUuid.getLeastSignificantBits();
+            billRepository.acquireCheckoutLock(lockId);
+
+            String fingerprint = checkoutFingerprint(bill);
+            Bill completed = billRepository.findByCheckoutKey(idempotencyKey);
+            if (completed != null) {
+                if (!fingerprint.equals(completed.getCheckoutFingerprint())) {
+                    throw new CheckoutConflictException();
+                }
+                return purchaseRepository.findAllByInvoiceIdOrderByIdAsc(completed.getInvoiceId());
+            }
+
+            bill.setCheckoutKey(idempotencyKey);
+            bill.setCheckoutFingerprint(fingerprint);
+        }
 
         List<Long> dishIds = requestedDishes.stream().map(Dish::getId).distinct().toList();
         Map<Long, Dish> catalogDishes = new HashMap<>();
@@ -111,6 +154,36 @@ public class SimpleBillService implements BillService {
         List<Purchase> purchases = purchaseRepository.saveAll(purchasesToSave);
         createPdfOfBill(purchases, bill);
         return purchases;
+    }
+
+    /**
+     * Fingerprint the authenticated actor, checkout timestamp, table context
+     * and requested dish IDs (including quantities). Request order does not
+     * change the identity. Prices and client-supplied persisted IDs are not
+     * authoritative and are deliberately excluded.
+     */
+    private String checkoutFingerprint(Bill bill) throws ValidationException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            updateFingerprint(digest, currentUser().getEmail());
+            updateFingerprint(digest, bill.getPaidAt().toString());
+            updateFingerprint(digest, bill.getReservationStartedAt());
+            updateFingerprint(digest, bill.getServedTables());
+            bill.getDishes().stream().map(Dish::getId).sorted()
+                .forEach(id -> updateFingerprint(digest, id.toString()));
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required for checkout integrity.", e);
+        }
+    }
+
+    private static void updateFingerprint(MessageDigest digest, String value) {
+        byte[] bytes = value == null ? null : value.getBytes(StandardCharsets.UTF_8);
+        digest.update(ByteBuffer.allocate(Integer.BYTES)
+            .putInt(bytes == null ? -1 : bytes.length).array());
+        if (bytes != null) {
+            digest.update(bytes);
+        }
     }
 
     @Override
