@@ -21,6 +21,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.xml.bind.ValidationException;
 import java.lang.invoke.MethodHandles;
@@ -129,15 +130,20 @@ public class CustomUserDetailService implements UserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateBlockedById(Long id, Boolean blocked) throws ValidationException {
         if (blocked == null) {
             throw new IllegalArgumentException("Blocked status must be provided.");
         }
-        LOGGER.debug("Changes the blocked value of a user with the id {} to {}", id,blocked);
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        LOGGER.debug("Changes the blocked value of a user with the id {} to {}", id, blocked);
+        List<ApplicationUser> lockedAdministrators = userRepository.lockAdministrators();
+        String actingAdministrator = requireActiveAdministrator(lockedAdministrators);
         ApplicationUser user = findApplicationUserById(id);
-        if (auth.getPrincipal().equals(user.getEmail())) {
+        if (actingAdministrator.equals(user.getEmail())) {
             throw new ValidationException("You can not block yourself.");
+        }
+        if (blocked) {
+            preserveActiveAdministrator(lockedAdministrators, user);
         }
         int edited = userRepository.updateBlockedById(id, blocked);
         if (edited == 1) return edited;
@@ -145,10 +151,15 @@ public class CustomUserDetailService implements UserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ApplicationUser deleteAsAdminUser(String userToDelete, String adminPerforming) throws NotFoundException, ValidationException {
         LOGGER.debug("Delete user account");
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (userToDelete.equals(adminPerforming) || auth.getPrincipal().equals(userToDelete)) {
+        List<ApplicationUser> lockedAdministrators = userRepository.lockAdministrators();
+        String actingAdministrator = requireActiveAdministrator(lockedAdministrators);
+        if (!actingAdministrator.equals(adminPerforming)) {
+            throw new ValidationException("The acting administrator does not match the authenticated account.");
+        }
+        if (actingAdministrator.equals(userToDelete)) {
             throw new ValidationException("You can not delete yourself.");
         }
 
@@ -156,11 +167,13 @@ public class CustomUserDetailService implements UserService {
         if (user == null) {
             throw new NotFoundException();
         }
+        preserveActiveAdministrator(lockedAdministrators, user);
         userRepository.delete(user);
         return user;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateUser(ApplicationUser user, Boolean requestedAdmin) throws ValidationException {
         if (user == null || user.getId() == null) {
             throw new ValidationException("A user ID is required.");
@@ -168,14 +181,18 @@ public class CustomUserDetailService implements UserService {
 
         Long id = user.getId();
         LOGGER.debug("Update user with id: {}", id);
+        List<ApplicationUser> lockedAdministrators = userRepository.lockAdministrators();
+        String actingAdministrator = requireActiveAdministrator(lockedAdministrators);
         ApplicationUser existingUser = userRepository.findById(id)
             .orElseThrow(() -> new NotFoundException("User with id " + id + " does not exist."));
 
         // An omitted admin field is a partial profile update, not a demotion.
         boolean effectiveAdmin = requestedAdmin == null ? existingUser.getAdmin() : requestedAdmin;
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth.getPrincipal().equals(existingUser.getEmail()) && effectiveAdmin != existingUser.getAdmin()) {
+        if (actingAdministrator.equals(existingUser.getEmail()) && effectiveAdmin != existingUser.getAdmin()) {
             throw new ValidationException("You can not change your own admin status.");
+        }
+        if (!effectiveAdmin) {
+            preserveActiveAdministrator(lockedAdministrators, existingUser);
         }
 
         if (user.getFirstName() == null || user.getFirstName().isEmpty()) {
@@ -189,6 +206,38 @@ public class CustomUserDetailService implements UserService {
         }
 
         userRepository.updateUser(id, user.getFirstName(), user.getLastName(), user.getSsnr(), effectiveAdmin);
+    }
+
+    /**
+     * Revalidate the actor inside the transaction, after administrator rows
+     * have been locked. A token accepted before a concurrent role change or
+     * deletion cannot be used to change another administrator afterwards.
+     */
+    private String requireActiveAdministrator(List<ApplicationUser> lockedAdministrators)
+        throws ValidationException {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ValidationException("An active administrator is required.");
+        }
+        String email = authentication.getName();
+        boolean currentAdministrator = lockedAdministrators.stream()
+            .anyMatch(admin -> email.equals(admin.getEmail()) && !admin.getBlocked());
+        if (!currentAdministrator) {
+            throw new ValidationException("The acting administrator is no longer active.");
+        }
+        return email;
+    }
+
+    /**
+     * Reject actions that would remove the last usable administrator.
+     * The caller must hold the administrator locks for this count to be stable.
+     */
+    private void preserveActiveAdministrator(List<ApplicationUser> lockedAdministrators,
+                                              ApplicationUser target) throws ValidationException {
+        if (target.getAdmin() && !target.getBlocked()
+            && lockedAdministrators.stream().filter(admin -> !admin.getBlocked()).count() <= 1) {
+            throw new ValidationException("The last active administrator must be preserved.");
+        }
     }
 
     @Override
