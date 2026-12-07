@@ -10,7 +10,12 @@
     There {{reservations.length == 1 ? 'is' : 'are'}} {{reservations.length}}
     reservation{{reservations.length == 1 ? '' : 's'}}
     for this table in the future.<br />
-    Deactivating this table cancels each entire future reservation that includes it. If a reservation uses multiple tables, all tables assigned to that reservation are released.
+    Deactivating this table cancels future reservations assigned only to this table.
+    Reservations involving multiple tables must be reassigned or cancelled first.
+  </div>
+  <div *ngIf="hasMultiTableReservations" class="alert alert-warning fade show" role="alert">
+    Deactivation is blocked while a future reservation uses this table together with other tables.
+    Resolve those bookings first to avoid cancelling the entire reservation.
   </div>
   <div class="alert alert-info fade show" role="alert">
     You can resolve the conflicts before deactivation by clicking the button below.
@@ -44,6 +49,6 @@
     Resolve conflicts
   </button>
   <button type="button" class="btn btn-danger" (click)="deactivateTable(table.id)"
-    data-bs-dismiss="modal">Deactivate{{reservations.length > 0? ' and cancel future reservations' : ''}}
+    [disabled]="hasMultiTableReservations">Deactivate{{reservations.length > 0? ' and cancel future reservations' : ''}}
   </button>
 </div>
