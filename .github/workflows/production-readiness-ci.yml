@@ -146,33 +146,83 @@ jobs:
             exit 1
           fi
 
-      - name: Simulate an existing database upgrade without data loss
+      - name: Check out previous master application for legacy schema generation
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          path: legacy-source
+
+      - name: Package previous master application
+        working-directory: legacy-source/backend
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+
+      - name: Generate the actual previous-version schema with Hibernate
         env:
-          PGPASSWORD: migration_test
+          JDBC_URL: jdbc:postgresql://127.0.0.1:5432/restaurant_legacy
+          POSTGRES_USER: migration_test
+          POSTGRES_PASSWORD: migration_test
+          JWT_SECRET: ci-only-secret-that-is-at-least-thirty-two-bytes-long
+          SPRING_PROFILES_ACTIVE: prod
         run: |
           set -euo pipefail
           docker run --rm --network host -e PGPASSWORD \
-            -v "$PWD/backend/src/main/resources/db/migrations:/migrations:ro" \
             postgres:15.2 psql -h 127.0.0.1 -U migration_test -d restaurant_db \
             -v ON_ERROR_STOP=1 -c "CREATE DATABASE restaurant_legacy;"
-          docker run --rm --network host -e PGPASSWORD \
-            -v "$PWD/backend/src/main/resources/db/migrations:/migrations:ro" \
-            postgres:15.2 psql -h 127.0.0.1 -U migration_test -d restaurant_legacy \
-            -v ON_ERROR_STOP=1 -f /migrations/V1__initial_schema.sql
+          java -jar legacy-source/backend/target/backend-0.0.1-SNAPSHOT.jar \
+            --spring.profiles.active=prod \
+            --spring.jpa.hibernate.ddl-auto=create \
+            --spring.flyway.enabled=false \
+            --server.port=8081 > /tmp/legacy-schema-generation.log 2>&1 &
+          application_pid=$!
+          trap 'kill "$application_pid" 2>/dev/null || true' EXIT
+          success=0
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$application_pid" 2>/dev/null; then
+              echo "Previous application exited before generating its schema"
+              cat /tmp/legacy-schema-generation.log
+              exit 1
+            fi
+            if grep -q "Started BackendApplication" /tmp/legacy-schema-generation.log; then
+              success=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$success" -ne 1 ]; then
+            echo "Previous application did not finish schema generation"
+            cat /tmp/legacy-schema-generation.log
+            exit 1
+          fi
+          kill "$application_pid"
+          wait "$application_pid" || true
+          trap - EXIT
+
+      - name: Insert historical invoice into previous-version schema
+        env:
+          PGPASSWORD: migration_test
+        run: |
           docker run --rm --network host -e PGPASSWORD postgres:15.2 \
             psql -h 127.0.0.1 -U migration_test -d restaurant_legacy -v ON_ERROR_STOP=1 \
-            -c "INSERT INTO bill(invoice_id,pdf,total_cost) VALUES(12345,decode('00','hex'),1.0);"
+            -c "INSERT INTO bill(invoice_id,pdf,paid_at,total_cost) VALUES(12345,decode('00','hex'),CURRENT_TIMESTAMP,1.0);"
+
+      - name: Baseline previous-version schema and apply forward migration
+        run: |
           docker run --rm --network host \
             -v "$PWD/backend/src/main/resources/db/migrations:/flyway/sql:ro" \
             flyway/flyway:10.20 \
             -url=jdbc:postgresql://127.0.0.1:5432/restaurant_legacy \
             -user=migration_test -password=migration_test \
             -baselineOnMigrate=true -baselineVersion=1 -connectRetries=15 migrate
+
+      - name: Verify invoice preservation and new uniqueness constraint
+        env:
+          PGPASSWORD: migration_test
+        run: |
           docker run --rm --network host -e PGPASSWORD postgres:15.2 \
             psql -h 127.0.0.1 -U migration_test -d restaurant_legacy -v ON_ERROR_STOP=1 \
-            -c "SELECT id, invoice_id FROM bill WHERE invoice_id=12345;"
+            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM bill WHERE invoice_id=12345) THEN RAISE EXCEPTION 'Historical invoice was not preserved'; END IF; IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE tablename='bill' AND indexdef ILIKE '%UNIQUE%invoice_id%') THEN RAISE EXCEPTION 'Invoice uniqueness index was not created'; END IF; END \$\$;"
 
-      - name: Verify production backend starts against upgraded legacy schema
+      - name: Verify production backend starts against upgraded previous-version schema
         env:
           JDBC_URL: jdbc:postgresql://127.0.0.1:5432/restaurant_legacy
           POSTGRES_USER: migration_test
@@ -186,7 +236,7 @@ jobs:
           success=0
           for attempt in $(seq 1 40); do
             if ! kill -0 "$application_pid" 2>/dev/null; then
-              echo "Application exited before becoming ready against legacy schema"
+              echo "Application exited before becoming ready against previous-version schema"
               cat /tmp/restaurant-legacy-startup.log
               exit 1
             fi
@@ -197,7 +247,7 @@ jobs:
             sleep 2
           done
           if [ "$success" -ne 1 ]; then
-            echo "Production startup failed against upgraded legacy schema"
+            echo "Production startup failed against upgraded previous-version schema"
             cat /tmp/restaurant-legacy-startup.log
             exit 1
           fi
