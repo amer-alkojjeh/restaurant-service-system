@@ -15,6 +15,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.spring.restaurant.backend.exception.DependentDataException;
 import static org.mockito.Mockito.*;
 import java.util.Collections;
 
@@ -95,12 +97,28 @@ class SimpleRestaurantTableServiceTest {
             .withTableNum(200L)
             .withSeatCount(4)
             .withPosDescription("nowhere")
-            .withActive(true)
+            .withActive(false)
             .build();
         when(restaurantTableRepository.save(inputCopy)).thenReturn(inputCopy);
 
         RestaurantTable tableOutput = restaurantTableService.update(tableUpdate);
         assertNotEquals(tableInput, tableOutput);
         assertEquals(tableUpdate, tableOutput);
+    }
+
+    @Test
+    void givenActiveTable_whenFullUpdateDeactivatesIt_thenRejectWithoutSaving() {
+        RestaurantTable existing = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withId(1L).withTableNum(100L).withSeatCount(4)
+            .withActive(true).build();
+        RestaurantTable update = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withId(1L).withTableNum(100L).withSeatCount(4)
+            .withActive(false).build();
+        when(restaurantTableRepository.findAllByIdInForUpdate(Collections.singletonList(1L)))
+            .thenReturn(List.of(existing));
+
+        assertThrows(DependentDataException.class, () -> restaurantTableService.update(update));
+        verify(restaurantTableRepository, never()).save(any(RestaurantTable.class));
+        assertEquals(true, existing.getActive());
     }
 }
