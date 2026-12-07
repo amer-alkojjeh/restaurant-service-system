@@ -29,7 +29,7 @@ public class ApplicationUserDto {
 
     public void setLastName(String lastName) { this.lastName = lastName; }
 
-    public Boolean isAdmin() { return admin; }
+    public Boolean getAdmin() { return admin; }
 
     public void setAdmin(Boolean admin) { this.admin = admin; }
 
