@@ -5,7 +5,9 @@ import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.endpoint.dto.MessageInquiryDto;
 import com.spring.restaurant.backend.endpoint.mapper.MessageMapper;
 import com.spring.restaurant.backend.entity.Message;
+import com.spring.restaurant.backend.entity.ApplicationUser;
 import com.spring.restaurant.backend.repository.MessageRepository;
+import com.spring.restaurant.backend.repository.UserRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,9 @@ public class SecurityTest implements TestData {
     private MessageRepository messageRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -66,6 +71,22 @@ public class SecurityTest implements TestData {
     @BeforeEach
     public void beforeEach() {
         messageRepository.deleteAll();
+        ApplicationUser waiter = userRepository.getUserByEmail(TEST_USER_EMAIL);
+        if (waiter == null) {
+            waiter = ApplicationUser.ApplicationUserBuilder.aUser()
+                .withEmail(TEST_USER_EMAIL)
+                .withPassword("test-password-hash")
+                .withFirstName(TEST_USER_FIRSTNAME)
+                .withLastName(TEST_USER_LASTNAME)
+                .withSsnr(TEST_USER_SSNR)
+                .withAdmin(false)
+                .withBlocked(false)
+                .buildApplicationUser();
+        } else {
+            waiter.setAdmin(false);
+            waiter.setBlocked(false);
+        }
+        userRepository.save(waiter);
         message = Message.MessageBuilder.aMessage()
             .withTitle(TEST_NEWS_TITLE)
             .withSummary(TEST_NEWS_SUMMARY)
@@ -86,6 +107,22 @@ public class SecurityTest implements TestData {
             () -> assertEquals(HttpStatus.OK.value(), response.getStatus()),
             () -> assertEquals(MediaType.APPLICATION_JSON_VALUE, response.getContentType())
         );
+    }
+
+
+    @Test
+    public void givenBlockedUserWithPreviouslyIssuedToken_whenFindAll_then401() throws Exception {
+        ApplicationUser waiter = userRepository.getUserByEmail(TEST_USER_EMAIL);
+        String previouslyIssuedToken = jwtTokenizer.getAuthToken(TEST_USER_EMAIL, USER_ROLES);
+
+        waiter.setBlocked(true);
+        userRepository.saveAndFlush(waiter);
+
+        MvcResult result = mockMvc.perform(get(MESSAGE_BASE_URI)
+            .header(securityProperties.getAuthHeader(), previouslyIssuedToken))
+            .andReturn();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), result.getResponse().getStatus());
     }
 
     @Test
@@ -139,7 +176,7 @@ public class SecurityTest implements TestData {
         MvcResult mvcResult = this.mockMvc.perform(post(MESSAGE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(TEST_USER_EMAIL, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
