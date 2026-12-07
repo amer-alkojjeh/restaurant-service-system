@@ -32,6 +32,7 @@ export class BillingAddComponent implements OnInit {
   error: boolean = false;
   errorMessage: string = '';
   errorSuccessful: boolean = false;
+  checkoutInProgress: boolean = false;
 
   constructor(private alertService: AlertService, private dishService: DishService, private billService: BillService, public activeModal: NgbActiveModal, private timeUtilService: TimeUtilsService) {
   }
@@ -85,20 +86,35 @@ export class BillingAddComponent implements OnInit {
    * complete checkout all dishes
    */
   checkout() {
-    const selectedDishesObjects = this.dishes.filter(d => this.selectedDishCounts[d.id]);
-    if (selectedDishesObjects.length !== 0) {
-      this.buyDishes(selectedDishesObjects);
+    if (this.checkoutInProgress) {
+      return;
+    }
+    const selectedDishes: Dish[] = [];
+    for (const dish of this.dishes) {
+      const quantity = this.selectedDishCounts[dish.id] ?? 0;
+      for (let count = 0; count < quantity; count++) {
+        selectedDishes.push(dish);
+      }
+    }
+    if (selectedDishes.length > 0) {
+      this.buyDishes(selectedDishes);
     }
   }
 
   buyDishes(dishes: Dish[]) {
+    if (this.checkoutInProgress) {
+      return;
+    }
+    this.checkoutInProgress = true;
     const dateTime = this.timeUtilService.getCurrentLocalDateTimeAsIsoString();
     const bill: Bill = new Bill(undefined, null, undefined, undefined, dateTime, undefined, dishes, undefined, null);
     if (this.reservation) {
       bill.reservationStartedAt = this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
       bill.servedTables = this.reservedTablesAsString;
     }
-    this.billService.buyDishes(bill).subscribe({
+    this.billService.buyDishes(bill).pipe(
+      finalize(() => this.checkoutInProgress = false)
+    ).subscribe({
       next: () => {
         this.errorMessage = 'Checkout completed successfully';
         this.errorSuccessful = true;
