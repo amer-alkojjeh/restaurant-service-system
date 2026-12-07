@@ -180,6 +180,53 @@ class BillEndpointTest implements TestData {
     }
 
     @Test
+    void givenExistingBillIdInNewCheckout_whenBuying_thenOriginalInvoiceIsPreserved() throws Exception {
+        Bill historical = new Bill();
+        historical.setInvoiceId(87654321098765L);
+        historical.setPdf(new byte[]{1, 2, 3});
+        historical.setPaidAt(LocalDateTime.now().minusDays(1));
+        historical.setTotalCost(11.25);
+        Bill original = billRepository.saveAndFlush(historical);
+
+        Dish dish = new Dish();
+        dish.setName("New checkout dish");
+        dish.setCategory(Category.FOOD);
+        dish.setPrice(1500L);
+        Dish savedDish = dishRepository.saveAndFlush(dish);
+
+        DishDto dishDto = new DishDto();
+        dishDto.setId(savedDish.getId());
+        dishDto.setName(savedDish.getName());
+        dishDto.setCategory(savedDish.getCategory().name());
+        dishDto.setPrice(savedDish.getPrice());
+
+        BillDto request = new BillDto();
+        request.setId(original.getId()); // Client-controlled persisted ID must never update a historical invoice.
+        request.setPaidAt(LocalDateTime.now());
+        request.setDishes(List.of(dishDto));
+
+        MvcResult result = mockMvc.perform(post("/api/v1/bills")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        assertEquals(2L, billRepository.count());
+        assertEquals(1L, purchaseRepository.count());
+
+        Bill preserved = billRepository.findById(original.getId()).orElseThrow();
+        assertEquals(87654321098765L, preserved.getInvoiceId());
+        assertEquals(11.25, preserved.getTotalCost());
+        assertTrue(java.util.Arrays.equals(new byte[]{1, 2, 3}, preserved.getPdf()));
+
+        String newInvoiceId = objectMapper.readTree(result.getResponse().getContentAsString())
+            .get(0).get("invoiceId").asText();
+        assertNotEquals("87654321098765", newInvoiceId);
+        assertNotEquals(original.getId(), billRepository.findByInvoiceId(Long.parseLong(newInvoiceId)).getId());
+    }
+
+    @Test
     void givenNoDishes_whenBuying_thenValidationErrorAndNoRecordsCreated() throws Exception {
         long billsBefore = billRepository.count();
         long purchasesBefore = purchaseRepository.count();
