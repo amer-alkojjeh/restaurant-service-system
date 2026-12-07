@@ -134,11 +134,10 @@ public class Bill {
         return "Bill{" +
             "id=" + id +
             ", invoiceId=" + invoiceId +
-            ", pdf='" + Arrays.toString(pdf) + '\'' +
+            ", pdfBytes=" + (pdf == null ? 0 : pdf.length) +
             ", paidAt=" + paidAt +
             ", totalCost=" + totalCost +
-            ", reservationStartedAt='" + reservationStartedAt + '\'' +
-            ", servedTables='" + servedTables + '\'' +
+            ", billingContext='[REDACTED]'" +
             '}';
     }
 }
