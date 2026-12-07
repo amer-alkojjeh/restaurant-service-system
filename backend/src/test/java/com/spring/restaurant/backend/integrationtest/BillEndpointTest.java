@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -83,6 +84,27 @@ class BillEndpointTest implements TestData {
 
         Bill requestEntity = billMapper.billDtoToBill(responseDto);
         assertEquals(invoiceNumber, requestEntity.getInvoiceId());
+    }
+
+
+    @Test
+    void givenExistingInvoices_whenListingBills_thenPdfBytesAreNotReturned() throws Exception {
+        Bill bill = new Bill();
+        bill.setInvoiceId(987654321L);
+        bill.setPdf(new byte[]{1, 2, 3, 4});
+        bill.setPaidAt(LocalDateTime.now());
+        bill.setTotalCost(12.50);
+        billRepository.saveAndFlush(bill);
+
+        MvcResult result = mockMvc.perform(get("/api/v1/bills")
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        var invoices = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertTrue(invoices.isArray());
+        assertEquals("987654321", invoices.get(0).get("invoiceId").asText());
+        assertTrue(invoices.get(0).get("pdf") == null);
     }
 
     @Test
