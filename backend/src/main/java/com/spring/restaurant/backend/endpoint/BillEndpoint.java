@@ -1,6 +1,7 @@
 package com.spring.restaurant.backend.endpoint;
 
 import com.spring.restaurant.backend.endpoint.dto.BillDto;
+import com.spring.restaurant.backend.endpoint.dto.BillSummaryDto;
 import com.spring.restaurant.backend.endpoint.dto.PurchaseDto;
 import com.spring.restaurant.backend.endpoint.mapper.BillMapper;
 import com.spring.restaurant.backend.endpoint.mapper.DishMapper;
@@ -20,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping(value = "/api/v1/bills")
@@ -81,9 +83,17 @@ public class BillEndpoint {
     @ResponseStatus(HttpStatus.OK)
     @GetMapping({"", "/"})
     @Operation(summary = "Get all Bills")
-    public List<BillDto> getAllBills() {
+    public List<BillSummaryDto> getAllBills() {
         LOGGER.info("GET /api/v1/bills");
-        return billMapper.billsToBillDtos(billService.getAllBills());
+        return billService.getAllBillSummaries().stream()
+            .map(bill -> new BillSummaryDto(
+                bill.getId(),
+                String.valueOf(bill.getInvoiceId()),
+                bill.getPaidAt(),
+                bill.getTotalCost(),
+                bill.getReservationStartedAt(),
+                bill.getServedTables()))
+            .collect(Collectors.toList());
     }
 
     @ResponseStatus(HttpStatus.OK)
