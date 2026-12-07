@@ -7,6 +7,7 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.spring.restaurant.backend.entity.*;
 import com.spring.restaurant.backend.repository.BillRepository;
+import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.repository.UserRepository;
 import com.spring.restaurant.backend.service.BillService;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,6 +38,7 @@ public class SimpleBillService implements BillService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
     private final UserRepository userRepository;
+    private final DishRepository dishRepository;
     private final PurchaseRepository purchaseRepository;
     private final BillRepository billRepository;
     private static final Path TEMP_DIR = Paths.get(
@@ -44,38 +47,58 @@ public class SimpleBillService implements BillService {
     private final int MAX_PDF_SIZE = 10 * 1024 * 1024; // 10MB limit
 
     @Autowired
-    public SimpleBillService(UserRepository userRepository, PurchaseRepository purchaseRepository, BillRepository billRepository) {
+    public SimpleBillService(UserRepository userRepository, DishRepository dishRepository, PurchaseRepository purchaseRepository, BillRepository billRepository) {
         this.userRepository = userRepository;
+        this.dishRepository = dishRepository;
         this.purchaseRepository = purchaseRepository;
         this.billRepository = billRepository;
     }
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public List<Purchase> buyDishes(Bill bill) throws ValidationException {
-        LOGGER.info("Bill with dishes: {}", bill);
-
-//        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-//        LocalDateTime paidAt = LocalDateTime.parse(bill.getPaidAt(), formatter);
-        List<Dish> dishesList = bill.getDishes();
-        if (!dishesList.isEmpty()) {
-            for (Dish dish : dishesList) {
-                Purchase temp = new Purchase();
-                temp.setDish(dish);
-                temp.setPaid(true);
-                temp.setPaidAt(bill.getPaidAt());
-                temp.setInvoiceId(bill.getInvoiceId());
-                purchaseRepository.save(temp);
-            }
-        } else {
-            throw new ValidationException("At least one dish is needed to be bought");
+        if (bill == null || bill.getInvoiceId() == null) {
+            throw new ValidationException("An invoice number is required.");
+        }
+        if (bill.getPaidAt() == null) {
+            throw new ValidationException("A payment date is required.");
+        }
+        if (billRepository.findByInvoiceId(bill.getInvoiceId()) != null) {
+            throw new ValidationException("An invoice with this number already exists.");
         }
 
-        List<Purchase> purchases = purchaseRepository.findAllByInvoiceId(bill.getInvoiceId());
-        LOGGER.info(purchases.toString());
-        LOGGER.info("reservationStartedAt: " + bill.getReservationStartedAt());
-        LOGGER.info("servedTables: " + bill.getServedTables());
-        // TODO maybe pass just purchases and bill?
+        List<Dish> requestedDishes = bill.getDishes();
+        if (requestedDishes == null || requestedDishes.isEmpty()) {
+            throw new ValidationException("At least one dish is needed to be bought.");
+        }
+        if (requestedDishes.stream().anyMatch(dish -> dish == null || dish.getId() == null)) {
+            throw new ValidationException("Every purchased dish must reference an existing dish.");
+        }
+
+        List<Long> dishIds = requestedDishes.stream().map(Dish::getId).distinct().toList();
+        Map<Long, Dish> catalogDishes = new HashMap<>();
+        for (Dish dish : dishRepository.findAllById(dishIds)) {
+            catalogDishes.put(dish.getId(), dish);
+        }
+
+        List<Purchase> purchasesToSave = new java.util.ArrayList<>();
+        for (Dish requestedDish : requestedDishes) {
+            Dish catalogDish = catalogDishes.get(requestedDish.getId());
+            if (catalogDish == null) {
+                throw new ValidationException("Dish with id=" + requestedDish.getId() + " does not exist.");
+            }
+            Purchase purchase = new Purchase();
+            purchase.setDish(catalogDish);
+            purchase.setPaid(true);
+            purchase.setPaidAt(bill.getPaidAt());
+            purchase.setInvoiceId(bill.getInvoiceId());
+            purchasesToSave.add(purchase);
+        }
+
+        // Persist purchases and invoice in one transaction. Any checked validation/PDF
+        // failure rolls the entire operation back instead of leaving orphan purchases.
+        List<Purchase> purchases = purchaseRepository.saveAll(purchasesToSave);
         createPdfOfBill(purchases, bill);
         return purchases;
     }
@@ -148,7 +171,13 @@ public class SimpleBillService implements BillService {
     }
 
     private PdfPTable buildHeaderTable(Bill bill, Font addressFont) throws IOException, DocumentException {
-        Image logo = Image.getInstance("src/main/resources/image/leaf.png");
+        Image logo;
+        try (InputStream logoStream = getClass().getResourceAsStream("/image/leaf.png")) {
+            if (logoStream == null) {
+                throw new IOException("Invoice logo resource /image/leaf.png was not found.");
+            }
+            logo = Image.getInstance(logoStream.readAllBytes());
+        }
         logo.scaleAbsolute(15, 15);
 
         // --- Left: Logo + Restaurant Name ---

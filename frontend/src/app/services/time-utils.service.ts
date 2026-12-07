@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { Reservation } from '../dtos/reservation';
 
 @Injectable({
@@ -10,7 +9,24 @@ export class TimeUtilsService {
   constructor() { }
 
   public getCurrentLocalTimeAsIsoString(): string {
-    return formatDate(Date.now(), 'yyy-MM-ddTHH:mm', 'en-US', '+0200'  );
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date());
+
+    const values: {[key: string]: string} = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') {
+        values[part.type] = part.value;
+      }
+    }
+
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
   }
 
 
@@ -23,16 +39,12 @@ export class TimeUtilsService {
     // There are 17 digits for a DateTime from year to milliseconds (inclusive) when using zero-padding, 
     // therefore such an ID is suitable for the assumed backend.
     return '' +
-      dateTime.getFullYear()  + '' +
-      // JavaScript Month representation is 0-based: 
-      // "The getMonth() method returns the month (from 0 to 11) for the specified date, according to local time."
-      // See: https://www.w3schools.com/jsref/jsref_getmonth.asp
-      // Therefore "+1" is added to get a date representation we are used to read.
-      (dateTime.getMonth() + 1).toString().padStart(2, '0')  + '' +
-      dateTime.getDay().toString().padStart(2, '0')  + '' +
-      dateTime.getHours().toString().padStart(2, '0') + '' +
-      dateTime.getMinutes().toString().padStart(2, '0') + '' +
-      dateTime.getSeconds().toString().padStart(2, '0') + '' +
+      dateTime.getFullYear().toString().padStart(4, '0') +
+      (dateTime.getMonth() + 1).toString().padStart(2, '0') +
+      dateTime.getDate().toString().padStart(2, '0') +
+      dateTime.getHours().toString().padStart(2, '0') +
+      dateTime.getMinutes().toString().padStart(2, '0') +
+      dateTime.getSeconds().toString().padStart(2, '0') +
       dateTime.getMilliseconds().toString().padStart(3, '0');
   }
 
@@ -91,23 +103,16 @@ export class TimeUtilsService {
   }
 
   public reservationStartedInThePast(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const startTimeOfReservation =  Date.parse(reservation.startDateTime);
-    return startTimeOfReservation <= currentTime;
+    return reservation.startDateTime.substring(0, 16) <= this.getCurrentLocalTimeAsIsoString();
   }
 
   public reservationStartsInTheFuture(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const startTimeOfReservation =  Date.parse(reservation.startDateTime);
-    // As we don't allow the endTime to equal the startTime in the future, '>=' is used intentionally
-    return startTimeOfReservation >= currentTime;
+    // Compare restaurant-local wall-clock values; the browser's timezone is irrelevant.
+    return reservation.startDateTime.substring(0, 16) >= this.getCurrentLocalTimeAsIsoString();
   }
 
   reservationFinishedInThePast(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const endTimeOfReservation =  Date.parse(reservation.endDateTime);
-    // As we don't allow the endTime to equal the startTime in the future, '>=' is used intentionally
-    return endTimeOfReservation <= currentTime;
+    return reservation.endDateTime.substring(0, 16) <= this.getCurrentLocalTimeAsIsoString();
   }
 
   /**

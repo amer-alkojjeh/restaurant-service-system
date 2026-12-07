@@ -150,10 +150,9 @@ export class ReservationFormComponent implements OnInit, OnChanges {
   }
 
   isDateInPast() {
-    const now = new Date();
-    now.setTime(now.getTime() - new Date().getTimezoneOffset() * 60 * 1000);
-    return this.reservationForm.controls.dateAsString.value + 'T' +
-      this.reservationForm.controls.startTime.value < now.toISOString();
+    const reservationStart = this.reservationForm.controls.dateAsString.value + 'T' +
+      this.reservationForm.controls.startTime.value;
+    return reservationStart < this.timeUtilsService.getCurrentLocalTimeAsIsoString();
   }
 
   /*nothingChecked(): boolean {

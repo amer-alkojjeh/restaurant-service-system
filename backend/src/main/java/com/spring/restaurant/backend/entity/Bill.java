@@ -13,7 +13,7 @@ public class Bill {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column
+    @Column(nullable = false, unique = true)
     private Long invoiceId;
 
     @Column(name = "pdf", nullable = false, columnDefinition = "bytea")

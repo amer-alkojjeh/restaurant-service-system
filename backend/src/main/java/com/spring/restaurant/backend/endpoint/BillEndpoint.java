@@ -46,8 +46,13 @@ public class BillEndpoint {
     @ResponseStatus(HttpStatus.OK)
     @PostMapping("/{invoiceNumber}")
     @Operation(summary = "Buy Dishes with invoiceNumber")
-    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto, @PathVariable("invoiceNumber") String invoiceId) {
-        LOGGER.info("PUT /api/v1/bills/{}", invoiceId);
+    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto, @PathVariable("invoiceNumber") Long invoiceId) {
+        LOGGER.info("POST /api/v1/bills/{}", invoiceId);
+
+        if (billDto == null || billDto.getInvoiceId() == null || !invoiceId.equals(billDto.getInvoiceId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "The invoice number in the URL must match the invoice number in the request body.");
+        }
 
         try {
             return purchaseMapper.purchasesToPurchasesDto(billService.buyDishes(billMapper.billDtoToBill(billDto)));
