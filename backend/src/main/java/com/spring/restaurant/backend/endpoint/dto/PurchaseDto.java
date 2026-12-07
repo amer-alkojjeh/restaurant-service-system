@@ -9,7 +9,7 @@ public class PurchaseDto {
     private Long id;
     private Dish dish;
     private boolean paid;
-    private Long invoiceId;
+    private String invoiceId;
     private LocalDateTime paidAt;
 
     public PurchaseDto() {
@@ -39,11 +39,11 @@ public class PurchaseDto {
         this.paid = paid;
     }
 
-    public Long getInvoiceId() {
+    public String getInvoiceId() {
         return invoiceId;
     }
 
-    public void setInvoiceId(Long invoiceId) {
+    public void setInvoiceId(String invoiceId) {
         this.invoiceId = invoiceId;
     }
 
