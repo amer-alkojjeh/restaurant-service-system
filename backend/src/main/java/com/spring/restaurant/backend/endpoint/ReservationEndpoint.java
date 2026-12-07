@@ -90,7 +90,6 @@ public class ReservationEndpoint {
     @PutMapping
     @Operation(summary = "Update an existing reservation")
     public ReservationDto update(@Valid @RequestBody ReservationDto reservationDto) {
-        LOGGER.info("PUT " + BASE_URL + " message body: {}", reservationDto);
         Reservation reservation = reservationMapper.reservationDtoToReservation(reservationDto);
         return reservationMapper.reservationToReservationDto(reservationService.updateReservation(reservation));
     }
@@ -101,7 +100,6 @@ public class ReservationEndpoint {
     public ReservationDto createReservation(@RequestBody ReservationDto reservationDto) {
 
         LOGGER.info("POST " + BASE_URL);
-        LOGGER.info(reservationDto.toString());
         Reservation reservationToCreate = reservationMapper.reservationDtoToReservation(reservationDto);
         Reservation createdReservation;
 
