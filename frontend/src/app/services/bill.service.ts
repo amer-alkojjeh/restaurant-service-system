@@ -19,8 +19,8 @@ export class BillService {
   /**
    * A method to buy dishes
    */
-  buyDishes(bill: Bill): Observable<Bill> {
-    return this.httpClient.post<Bill>(this.billsBaseUri + '/' + bill.invoiceId, bill);
+  buyDishes(bill: Bill): Observable<unknown[]> {
+    return this.httpClient.post<unknown[]>(this.billsBaseUri, bill);
   }
 
   /**
