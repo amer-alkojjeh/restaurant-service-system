@@ -170,7 +170,7 @@ class RestaurantTableEndpointTest implements TestData {
         RestaurantTable savedTable = tableRepository.save(table);
 
         MvcResult mvcResult = mockMvc.perform(delete(TABLE_BASE_URI + "/" + savedTable.getId())
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -224,7 +224,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -457,7 +457,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -574,7 +574,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -608,7 +608,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
