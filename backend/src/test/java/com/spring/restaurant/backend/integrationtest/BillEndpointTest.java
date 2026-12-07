@@ -49,9 +49,9 @@ class BillEndpointTest implements TestData {
     @Test
     void givenMismatchedInvoiceNumbers_whenBuyingDishes_thenBadRequest() throws Exception {
         BillDto billDto = new BillDto();
-        billDto.setInvoiceId(1001L);
+        billDto.setInvoiceId("20261207123456789");
 
-        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", 1002L)
+        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", "20261207123456790")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(billDto))
             .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
@@ -66,10 +66,10 @@ class BillEndpointTest implements TestData {
         long purchasesBefore = purchaseRepository.count();
 
         BillDto billDto = new BillDto();
-        billDto.setInvoiceId(2001L);
+        billDto.setInvoiceId("20261207123456789");
         billDto.setPaidAt(java.time.LocalDateTime.now());
 
-        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", 2001L)
+        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", "20261207123456789")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(billDto))
             .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
