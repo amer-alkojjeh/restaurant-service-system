@@ -161,7 +161,7 @@ public class CustomUserDetailService implements UserService {
     }
 
     @Override
-    public void updateUser(ApplicationUser user) throws ValidationException {
+    public void updateUser(ApplicationUser user, Boolean requestedAdmin) throws ValidationException {
         if (user == null || user.getId() == null) {
             throw new ValidationException("A user ID is required.");
         }
@@ -171,8 +171,10 @@ public class CustomUserDetailService implements UserService {
         ApplicationUser existingUser = userRepository.findById(id)
             .orElseThrow(() -> new NotFoundException("User with id " + id + " does not exist."));
 
+        // An omitted admin field is a partial profile update, not a demotion.
+        boolean effectiveAdmin = requestedAdmin == null ? existingUser.getAdmin() : requestedAdmin;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth.getPrincipal().equals(existingUser.getEmail()) && user.getAdmin() != existingUser.getAdmin()) {
+        if (auth.getPrincipal().equals(existingUser.getEmail()) && effectiveAdmin != existingUser.getAdmin()) {
             throw new ValidationException("You can not change your own admin status.");
         }
 
@@ -186,7 +188,7 @@ public class CustomUserDetailService implements UserService {
             user.setSsnr(existingUser.getSsnr());
         }
 
-        userRepository.updateUser(id, user.getFirstName(), user.getLastName(), user.getSsnr(), user.getAdmin());
+        userRepository.updateUser(id, user.getFirstName(), user.getLastName(), user.getSsnr(), effectiveAdmin);
     }
 
     @Override
