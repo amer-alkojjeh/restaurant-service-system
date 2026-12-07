@@ -4,10 +4,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.spring.restaurant.backend.basetest.TestData;
 import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.endpoint.dto.BillDto;
+import com.spring.restaurant.backend.endpoint.dto.DishDto;
+import com.spring.restaurant.backend.entity.Category;
+import com.spring.restaurant.backend.entity.Dish;
+import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import com.spring.restaurant.backend.repository.BillRepository;
 import com.spring.restaurant.backend.repository.PurchaseRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -20,7 +25,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @ExtendWith(SpringExtension.class)
 @SpringBootTest
@@ -46,6 +56,16 @@ class BillEndpointTest implements TestData {
     @Autowired
     private PurchaseRepository purchaseRepository;
 
+    @Autowired
+    private DishRepository dishRepository;
+
+    @AfterEach
+    void cleanUpBillingData() {
+        purchaseRepository.deleteAll();
+        billRepository.deleteAll();
+        dishRepository.deleteAll();
+    }
+
     @Test
     void givenMismatchedInvoiceNumbers_whenBuyingDishes_thenBadRequest() throws Exception {
         BillDto billDto = new BillDto();
@@ -58,6 +78,54 @@ class BillEndpointTest implements TestData {
             .andReturn();
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), result.getResponse().getStatus());
+    }
+
+
+    @Test
+    void givenValidCheckout_whenBuyingDishes_thenServerAllocatesUniqueInvoiceNumbers() throws Exception {
+        Dish dish = new Dish();
+        dish.setName("Sequence test dish");
+        dish.setPrice(1250L);
+        dish.setCategory(Category.FOOD);
+        Dish savedDish = dishRepository.save(dish);
+
+        DishDto dishDto = new DishDto();
+        dishDto.setId(savedDish.getId());
+        dishDto.setName(savedDish.getName());
+        dishDto.setPrice(savedDish.getPrice());
+        dishDto.setCategory(savedDish.getCategory().name());
+
+        BillDto firstBill = new BillDto();
+        firstBill.setPaidAt(LocalDateTime.now());
+        firstBill.setDishes(List.of(dishDto));
+
+        MvcResult firstResult = mockMvc.perform(post("/api/v1/bills")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(firstBill))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), firstResult.getResponse().getStatus());
+        var firstPurchases = objectMapper.readTree(firstResult.getResponse().getContentAsString());
+        String firstInvoiceId = firstPurchases.get(0).get("invoiceId").asText();
+        assertTrue(firstInvoiceId.matches("[0-9]+"));
+        assertNotNull(billRepository.findByInvoiceId(Long.parseLong(firstInvoiceId)));
+
+        BillDto secondBill = new BillDto();
+        secondBill.setPaidAt(LocalDateTime.now());
+        secondBill.setDishes(List.of(dishDto));
+
+        MvcResult secondResult = mockMvc.perform(post("/api/v1/bills")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(secondBill))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), secondResult.getResponse().getStatus());
+        var secondPurchases = objectMapper.readTree(secondResult.getResponse().getContentAsString());
+        String secondInvoiceId = secondPurchases.get(0).get("invoiceId").asText();
+        assertNotEquals(firstInvoiceId, secondInvoiceId);
+        assertNotNull(billRepository.findByInvoiceId(Long.parseLong(secondInvoiceId)));
     }
 
     @Test
