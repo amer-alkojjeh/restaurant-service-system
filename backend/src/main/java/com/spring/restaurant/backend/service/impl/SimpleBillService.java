@@ -144,7 +144,6 @@ public class SimpleBillService implements BillService {
                 throw new ValidationException("Generated PDF exceeds maximum size of 10MB");
             }
             LOGGER.info("PDF size: {} bytes", pdfBytes.length);
-            LOGGER.info("PDF type: {}", baos.toByteArray() instanceof byte[] ? "byte[]" : "unknown");
 
             bill.setPdf(pdfBytes);
             bill.setTotalCost(computeTotal(itemCounts));
@@ -166,7 +165,6 @@ public class SimpleBillService implements BillService {
         if (user == null) {
             throw new ValidationException("User not found for email: " + usermail);
         }
-        LOGGER.info("Current user: {}", user);
         return user;
     }
 
