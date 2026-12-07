@@ -8,6 +8,30 @@ export class TimeUtilsService {
 
   constructor() { }
 
+  public getCurrentLocalDateTimeAsIsoString(): string {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(now);
+
+    const values: {[key: string]: string} = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') {
+        values[part.type] = part.value;
+      }
+    }
+
+    const milliseconds = now.getMilliseconds().toString().padStart(3, '0');
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}:${values.second}.${milliseconds}`;
+  }
+
   public getCurrentLocalTimeAsIsoString(): string {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Vienna',
