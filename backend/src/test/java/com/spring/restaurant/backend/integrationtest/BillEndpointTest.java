@@ -5,6 +5,8 @@ import com.spring.restaurant.backend.basetest.TestData;
 import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.endpoint.dto.BillDto;
 import com.spring.restaurant.backend.endpoint.dto.DishDto;
+import com.spring.restaurant.backend.endpoint.mapper.BillMapper;
+import com.spring.restaurant.backend.entity.Bill;
 import com.spring.restaurant.backend.entity.Category;
 import com.spring.restaurant.backend.entity.Dish;
 import com.spring.restaurant.backend.repository.DishRepository;
@@ -59,11 +61,28 @@ class BillEndpointTest implements TestData {
     @Autowired
     private DishRepository dishRepository;
 
+    @Autowired
+    private BillMapper billMapper;
+
     @AfterEach
     void cleanUpBillingData() {
         purchaseRepository.deleteAll();
         billRepository.deleteAll();
         dishRepository.deleteAll();
+    }
+
+
+    @Test
+    void givenLargeInvoiceNumber_whenMappingToAndFromApiDto_thenAllDigitsArePreserved() {
+        long invoiceNumber = 20261207123456789L;
+        Bill bill = new Bill();
+        bill.setInvoiceId(invoiceNumber);
+
+        BillDto responseDto = billMapper.billToBillDto(bill);
+        assertEquals("20261207123456789", responseDto.getInvoiceId());
+
+        Bill requestEntity = billMapper.billDtoToBill(responseDto);
+        assertEquals(invoiceNumber, requestEntity.getInvoiceId());
     }
 
     @Test
