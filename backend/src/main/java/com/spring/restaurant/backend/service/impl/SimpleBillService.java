@@ -58,16 +58,12 @@ public class SimpleBillService implements BillService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public List<Purchase> buyDishes(Bill bill) throws ValidationException {
-        if (bill == null || bill.getInvoiceId() == null) {
-            throw new ValidationException("An invoice number is required.");
+        if (bill == null) {
+            throw new ValidationException("Invoice details are required.");
         }
         if (bill.getPaidAt() == null) {
             throw new ValidationException("A payment date is required.");
         }
-        if (billRepository.findByInvoiceId(bill.getInvoiceId()) != null) {
-            throw new ValidationException("An invoice with this number already exists.");
-        }
-
         List<Dish> requestedDishes = bill.getDishes();
         if (requestedDishes == null || requestedDishes.isEmpty()) {
             throw new ValidationException("At least one dish is needed to be bought.");
@@ -81,6 +77,10 @@ public class SimpleBillService implements BillService {
         for (Dish dish : dishRepository.findAllById(dishIds)) {
             catalogDishes.put(dish.getId(), dish);
         }
+
+        // Allocate the invoice number inside the transaction using a database sequence.
+        // This is concurrency-safe and avoids JavaScript number precision loss.
+        bill.setInvoiceId(billRepository.nextInvoiceId());
 
         List<Purchase> purchasesToSave = new java.util.ArrayList<>();
         for (Dish requestedDish : requestedDishes) {
