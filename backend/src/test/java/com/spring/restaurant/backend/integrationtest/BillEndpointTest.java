@@ -227,6 +227,47 @@ class BillEndpointTest implements TestData {
     }
 
     @Test
+    void givenExistingInvoiceNumber_whenLegacyCheckoutRepeated_thenRejectWithoutNewPurchases() throws Exception {
+        Bill existing = new Bill();
+        existing.setInvoiceId(87654321098764L);
+        existing.setPaidAt(LocalDateTime.now().minusDays(1));
+        existing.setPdf(new byte[]{4, 5, 6});
+        existing.setTotalCost(22.50);
+        billRepository.saveAndFlush(existing);
+
+        Dish dish = new Dish();
+        dish.setName("Duplicate checkout test dish");
+        dish.setPrice(1500L);
+        dish.setCategory(Category.FOOD);
+        Dish savedDish = dishRepository.saveAndFlush(dish);
+
+        DishDto dishDto = new DishDto();
+        dishDto.setId(savedDish.getId());
+        dishDto.setName(savedDish.getName());
+        dishDto.setPrice(savedDish.getPrice());
+        dishDto.setCategory(savedDish.getCategory().name());
+
+        BillDto repeatedCheckout = new BillDto();
+        repeatedCheckout.setInvoiceId("87654321098764");
+        repeatedCheckout.setPaidAt(LocalDateTime.now());
+        repeatedCheckout.setDishes(List.of(dishDto));
+
+        MvcResult result = mockMvc.perform(post("/api/v1/bills/{invoiceNumber}", "87654321098764")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(repeatedCheckout))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), result.getResponse().getStatus());
+        assertEquals(1L, billRepository.count());
+        assertEquals(0L, purchaseRepository.count());
+        Bill preserved = billRepository.findByInvoiceId(87654321098764L);
+        assertNotNull(preserved);
+        assertTrue(java.util.Arrays.equals(new byte[]{4, 5, 6}, preserved.getPdf()));
+        assertEquals(22.50, preserved.getTotalCost());
+    }
+
+    @Test
     void givenNoDishes_whenBuying_thenValidationErrorAndNoRecordsCreated() throws Exception {
         long billsBefore = billRepository.count();
         long purchasesBefore = purchaseRepository.count();
