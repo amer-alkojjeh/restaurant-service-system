@@ -10,7 +10,7 @@
     There {{reservations.length == 1 ? 'is' : 'are'}} {{reservations.length}}
     reservation{{reservations.length == 1 ? '' : 's'}}
     for this table in the future.<br />
-    Deactivating it will remove future reservations associated with this table.
+    Deactivating this table cancels each entire future reservation that includes it. If a reservation uses multiple tables, all tables assigned to that reservation are released.
   </div>
   <div class="alert alert-info fade show" role="alert">
     You can resolve the conflicts before deactivation by clicking the button below.
