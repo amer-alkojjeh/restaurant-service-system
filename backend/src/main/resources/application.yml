@@ -1,5 +1,4 @@
 logging:
-  file.name: log/backend.log
   level:
     org.hibernate.type.descriptor.sql.BasicBinder: WARN
     org.hibernate.SQL: WARN
