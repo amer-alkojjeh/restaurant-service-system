@@ -30,6 +30,30 @@ export class TimeUtilsService {
   }
 
 
+  /**
+   * Formats a backend LocalDateTime as restaurant-local wall time.
+   * The input has no timezone, so its clock fields are preserved exactly
+   * instead of being interpreted in the browser's timezone.
+   */
+  public formatRestaurantLocalDateTime(value: string): string {
+    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?/.exec(value || '');
+    if (!match) {
+      return value || '';
+    }
+
+    const [, year, month, day, hour, minute, second = '0'] = match;
+    const wallClockAsUtc = new Date(Date.UTC(
+      Number(year), Number(month) - 1, Number(day),
+      Number(hour), Number(minute), Number(second)
+    ));
+
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(wallClockAsUtc);
+  }
+
   public getDateTimeStringForInvoiceId(dateTime: Date): string {
         
     
@@ -52,16 +76,13 @@ export class TimeUtilsService {
   public getMinutesRoundedUpToNextQuarterOfHour(currentHour: number, currentMinute: number): number {
 
     if (currentHour === 23 && currentMinute >= 45) {
-      return currentMinute + 1; // +1  to avoid problem with running over to next minute
+      // The next quarter would fall on the following day. Keep the final
+      // representable same-day minute and never produce an invalid minute 60.
+      return Math.min(currentMinute + 1, 59);
     }
 
-    console.log('currentMinute: ' + currentMinute);
     const numberOfPastFullQuarters = Math.floor(currentMinute / 15);
-    console.log('numberOfPastFullQuarters: ' + numberOfPastFullQuarters);
-    const minutesRoundedUpToNextQuarterOfHour =  ((numberOfPastFullQuarters + 1) * 15) % 60;
-    console.log('minutesRoundedUpToNextQuarterOfHour: ' + minutesRoundedUpToNextQuarterOfHour);
-
-    return minutesRoundedUpToNextQuarterOfHour;
+    return ((numberOfPastFullQuarters + 1) * 15) % 60;
 
   }
 
@@ -170,7 +191,7 @@ export class TimeUtilsService {
       const startTimeInMinutes = this.getTimeInMinutes(startTime);
       const endTime = startTimeInMinutes + offsetInMinutes;
 
-      if (endTime > FULL_DAY_IN_MINUTES){
+      if (endTime >= FULL_DAY_IN_MINUTES){
         return '23:59';
       } else {
         const endHour = Math.floor(endTime / 60);
