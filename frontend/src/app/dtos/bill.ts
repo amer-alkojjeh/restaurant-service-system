@@ -7,7 +7,7 @@ export class Bill {
     public invoiceId: string | null,
     public pdf: string,
     public totalCost: number,
-    public paidAt: Date,
+    public paidAt: string,
     public user: ApplicationUser,
     public dishes: Dish[],
     public reservationStartedAt: string,
