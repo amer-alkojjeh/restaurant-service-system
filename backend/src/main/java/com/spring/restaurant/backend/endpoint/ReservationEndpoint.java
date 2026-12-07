@@ -27,7 +27,7 @@ import static org.springframework.web.bind.annotation.RequestMethod.GET;
 @RestController
 @RequestMapping(ReservationEndpoint.BASE_URL)
 @Tag(name = "Reservation")
-@Secured("ROLE_ADMIN")
+@Secured({"ROLE_ADMIN", "ROLE_USER"})
 @Slf4j
 public class ReservationEndpoint {
 
