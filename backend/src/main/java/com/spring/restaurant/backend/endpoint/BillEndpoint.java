@@ -45,7 +45,7 @@ public class BillEndpoint {
     @ResponseStatus(HttpStatus.OK)
     @PostMapping("/{invoiceNumber}")
     @Operation(summary = "Buy Dishes with invoiceNumber")
-    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto, @PathVariable("invoiceNumber") Long invoiceId) {
+    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto, @PathVariable("invoiceNumber") String invoiceId) {
         LOGGER.info("POST /api/v1/bills/{}", invoiceId);
 
         if (billDto == null || billDto.getInvoiceId() == null || !invoiceId.equals(billDto.getInvoiceId())) {
