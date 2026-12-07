@@ -181,6 +181,51 @@ jobs:
       - name: Build frontend image
         run: docker build --tag restaurant-frontend:ci ./frontend
 
+      - name: Start complete stack and verify API routing
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env.example up -d --build
+          ready=0
+          for attempt in $(seq 1 60); do
+            frontend_status=$(curl --silent --output /dev/null --max-time 2 --write-out '%{http_code}' http://127.0.0.1:4200/ || true)
+            api_status=$(curl --silent --output /dev/null --max-time 2 --write-out '%{http_code}' http://127.0.0.1:4200/api/v1/users || true)
+            if [ "$frontend_status" = "200" ] && [ "$api_status" = "401" ]; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker compose --env-file .env.example ps
+            docker compose --env-file .env.example logs --tail=100
+            echo "Frontend or API proxy failed to become ready"
+            exit 1
+          fi
+
+      - name: Verify database survives container recreation
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env.example exec -T postgres \
+            psql -U restaurant_app -d restaurant_db -v ON_ERROR_STOP=1 \
+            -c "INSERT INTO application_user(admin,blocked,email) VALUES(false,false,'ci-persistence@example.invalid');"
+          docker compose --env-file .env.example down
+          docker compose --env-file .env.example up -d --no-build
+          for attempt in $(seq 1 30); do
+            if docker compose --env-file .env.example exec -T postgres \
+              pg_isready -U restaurant_app -d restaurant_db >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          count=$(docker compose --env-file .env.example exec -T postgres \
+            psql -U restaurant_app -d restaurant_db -At \
+            -c "SELECT COUNT(*) FROM application_user WHERE email = 'ci-persistence@example.invalid';" | tr -d '\r')
+          test "$count" = "1" || { echo "Database data was not retained"; exit 1; }
+
+      - name: Clean up disposable stack
+        if: always()
+        run: docker compose --env-file .env.example down -v --remove-orphans
+
   frontend:
     name: Frontend verification
     runs-on: ubuntu-latest
