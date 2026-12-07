@@ -90,9 +90,7 @@ export class BillingAddComponent implements OnInit {
 
   buyDishes(dishes: Dish[]) {
     const dateTime = new Date();
-    const invoiceId: string = this.timeUtilService.getDateTimeStringForInvoiceId(dateTime);
-    console.log(invoiceId);
-    let bill: Bill = new Bill(undefined, invoiceId, undefined, undefined, dateTime, undefined, dishes, undefined, null);
+    const bill: Bill = new Bill(undefined, null, undefined, undefined, dateTime, undefined, dishes, undefined, null);
     if (this.reservation) {
       bill.reservationStartedAt = this.timeUtilService.formatRestaurantLocalDateTime(this.reservation.startDateTime);
       bill.servedTables = this.reservedTablesAsString;
