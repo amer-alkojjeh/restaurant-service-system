@@ -18,6 +18,16 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
      */
     Bill findByInvoiceId(Long invoiceId);
 
+    Bill findByCheckoutKey(String checkoutKey);
+
+    /**
+     * A transaction-scoped PostgreSQL advisory lock serializes submissions
+     * using the same checkout identity even before its invoice row exists.
+     * The unique database index is an additional integrity safeguard.
+     */
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(?1)", nativeQuery = true)
+    Integer acquireCheckoutLock(Long lockId);
+
     @Query(value = "SELECT nextval('invoice_id_seq')", nativeQuery = true)
     Long nextInvoiceId();
 
