@@ -43,18 +43,36 @@ public class BillEndpoint {
     }
 
     @ResponseStatus(HttpStatus.OK)
-    @PostMapping("/{invoiceNumber}")
-    @Operation(summary = "Buy Dishes with invoiceNumber")
-    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto, @PathVariable("invoiceNumber") String invoiceId) {
-        LOGGER.info("POST /api/v1/bills/{}", invoiceId);
+    @PostMapping({"", "/"})
+    @Operation(summary = "Buy dishes and allocate an invoice number")
+    public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto) {
+        return createBill(billDto);
+    }
 
+    /**
+     * Backward-compatible route for existing clients. The supplied identifier
+     * is checked for request consistency, but the persisted invoice number is
+     * always allocated by the database sequence.
+     */
+    @ResponseStatus(HttpStatus.OK)
+    @PostMapping("/{invoiceNumber}")
+    @Operation(summary = "Buy dishes using the legacy invoice route")
+    public List<PurchaseDto> buyDishesLegacy(@RequestBody BillDto billDto,
+                                             @PathVariable("invoiceNumber") String invoiceId) {
         if (billDto == null || billDto.getInvoiceId() == null || !invoiceId.equals(billDto.getInvoiceId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "The invoice number in the URL must match the invoice number in the request body.");
         }
+        return createBill(billDto);
+    }
 
+    private List<PurchaseDto> createBill(BillDto billDto) {
+        if (billDto == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invoice details are required.");
+        }
         try {
-            return purchaseMapper.purchasesToPurchasesDto(billService.buyDishes(billMapper.billDtoToBill(billDto)));
+            return purchaseMapper.purchasesToPurchasesDto(
+                billService.buyDishes(billMapper.billDtoToBill(billDto)));
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
         }
