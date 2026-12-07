@@ -49,13 +49,17 @@ public class BillEndpoint {
     @PostMapping({"", "/"})
     @Operation(summary = "Buy dishes and allocate an invoice number")
     public List<PurchaseDto> buyDishes(@RequestBody BillDto billDto) {
+        if (billDto != null) {
+            billDto.setInvoiceId(null);
+        }
         return createBill(billDto);
     }
 
     /**
      * Backward-compatible route for existing clients. The supplied identifier
-     * is checked for request consistency, but the persisted invoice number is
-     * always allocated by the database sequence.
+     * is checked for request consistency and retained for this legacy route.
+     * New clients should use the collection endpoint and let PostgreSQL allocate
+     * the invoice number.
      */
     @ResponseStatus(HttpStatus.OK)
     @PostMapping("/{invoiceNumber}")
