@@ -1,6 +1,7 @@
 package com.spring.restaurant.backend.service;
 
 import com.spring.restaurant.backend.entity.Bill;
+import com.spring.restaurant.backend.repository.BillRepository.BillSummaryProjection;
 import com.spring.restaurant.backend.entity.Purchase;
 import jakarta.xml.bind.ValidationException;
 
@@ -27,7 +28,7 @@ public interface BillService {
      * Get details of all saved bills
      * @return all saved bills
      */
-    List<Bill> getAllBills();
+    List<BillSummaryProjection> getAllBillSummaries();
 
     /**
      * Get a Bill by invoice id
