@@ -18,6 +18,7 @@ $Token = ''
 $RunDir = ''
 $EnvFile = ''
 $OwnerFile = ''
+$ManifestFile = ''
 $DbName = ''
 $VolumeName = ''
 $NetworkName = ''
@@ -63,6 +64,7 @@ function RunFields {
     $script:RunDir = Join-Path $StateRoot $RunId
     $script:EnvFile = Join-Path $RunDir 'stack.env'
     $script:OwnerFile = Join-Path $RunDir 'owner.id'
+    $script:ManifestFile = Join-Path $RunDir 'manifest.json'
     $script:VolumeName = $RunId + '_postgres_data'
     $script:NetworkName = $RunId + '_default'
 }
@@ -74,7 +76,7 @@ function IsSymlink([string] $Path) {
 
 function CheckState {
     RunFields
-    foreach ($Path in @($StateRoot, $RunDir, $EnvFile, $OwnerFile)) {
+    foreach ($Path in @($StateRoot, $RunDir, $EnvFile, $OwnerFile, $ManifestFile)) {
         if (IsSymlink $Path) { Deny 'run-state symlinks are forbidden' }
     }
     if (-not (Test-Path -LiteralPath $RunDir -PathType Container) -or
@@ -160,19 +162,28 @@ function WaitForApp {
     Deny 'application proxy did not reach expected 200/401 readiness'
 }
 
+function ComposeSql([string] $Sql) {
+    # Use stdin, not -c: generated administrator passwords must not appear
+    # in the host process argument list or command-line diagnostics.
+    $Parts = @('compose', '--project-name', $RunId, '--file', $ComposeFile,
+        '--env-file', $EnvFile, 'exec', '-T', 'postgres', 'psql',
+        '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'tfas_owner', '-d', $DbName)
+    try { $Output = $Sql | & docker @Parts 2>&1 }
+    catch { Deny 'disposable SQL bootstrap failed' }
+    if ($LASTEXITCODE -ne 0) { Deny 'disposable SQL bootstrap failed' }
+}
+
 function Bootstrap {
     # Never create a table before Flyway startup; baseline-on-migrate needs an empty DB.
     $Sql = "CREATE TABLE public.tfas_environment_identity (run_id text PRIMARY KEY); INSERT INTO public.tfas_environment_identity(run_id) VALUES ('$RunId');"
-    [void](Compose -Parts @('exec', '-T', 'postgres', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
-        '-U', 'tfas_owner', '-d', $DbName, '-c', $Sql))
+    ComposeSql $Sql
     VerifyMarker
     $AdminLine = @(Get-Content -LiteralPath $EnvFile | Where-Object { $_ -clike 'TFAS_ADMIN_PASSWORD=*' })
     if ($AdminLine.Count -ne 1) { Deny 'missing/duplicate admin secret' }
     $Password = $AdminLine[0].Substring('TFAS_ADMIN_PASSWORD='.Length)
     if ($Password -cnotmatch '^[0-9a-f]{64}$') { Deny 'invalid generated admin secret' }
     $Sql = "CREATE EXTENSION IF NOT EXISTS pgcrypto; INSERT INTO application_user(admin,blocked,email,password,first_name,last_name) VALUES (TRUE,FALSE,'tfas-admin-$Token@example.invalid',crypt('$Password',gen_salt('bf',10)),'TFAS','Administrator');"
-    [void](Compose -Parts @('exec', '-T', 'postgres', 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1',
-        '-U', 'tfas_owner', '-d', $DbName, '-c', $Sql))
+    ComposeSql $Sql
     Remove-Variable Password, Sql -ErrorAction SilentlyContinue
 }
 
@@ -193,6 +204,34 @@ function ProtectDirectory([string] $Path) {
     $Rule = [Security.AccessControl.FileSystemAccessRule]::new($Identity, $Rights, $Inheritance, $Propagation, 'Allow')
     $Acl.SetAccessRule($Rule)
     Set-Acl -LiteralPath $Path -AclObject $Acl
+}
+
+function WriteManifest {
+    $Data = [ordered]@{
+        schema_version = 1
+        kind = 'disposable'
+        run_id = $RunId
+        project = $RunId
+        frontend_url = $FrontendUrl
+        backend_url = $BackendUrl
+    }
+    $Json = $Data | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($ManifestFile, ($Json + [Environment]::NewLine))
+}
+
+function VerifyManifest {
+    if ((IsSymlink $ManifestFile) -or
+        -not (Test-Path -LiteralPath $ManifestFile -PathType Leaf)) {
+        Deny 'disposable run manifest missing'
+    }
+    try { $Data = Get-Content -LiteralPath $ManifestFile -Raw | ConvertFrom-Json }
+    catch { Deny 'unreadable test run manifest' }
+    if ($Data.run_id -cne $RunId -or
+        $Data.project -cne $RunId -or
+        $Data.frontend_url -cne $FrontendUrl -or
+        $Data.backend_url -cne $BackendUrl) {
+        Deny 'test run manifest identity/endpoint mismatch'
+    }
 }
 
 function StartRun {
@@ -233,6 +272,7 @@ function StartRun {
     CheckBindings
     WaitForApp
     Bootstrap
+    WriteManifest
     Write-Output "READY $RunId"
     Write-Output "Frontend: $FrontendUrl"
     Write-Output "Backend: $BackendUrl"
@@ -245,6 +285,7 @@ function StatusRun {
     VerifyResources $true
     VerifyMarker
     CheckBindings
+    VerifyManifest
     Write-Output "READY $RunId"
     Write-Output "Frontend: $FrontendUrl"
     Write-Output "Backend: $BackendUrl"
@@ -254,7 +295,11 @@ function StopRun([bool] $Recovery) {
     CheckState
     CheckHost
     VerifyResources (-not $Recovery)
-    if (-not $Recovery) { VerifyMarker }
+    if (-not $Recovery) {
+        VerifyMarker
+        CheckBindings
+        VerifyManifest
+    }
     [void](Compose -Parts @('down', '--volumes'))
     if (InvokeDockerCli -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) {
         Deny 'project containers remain after cleanup'
@@ -263,6 +308,7 @@ function StopRun([bool] $Recovery) {
     if (DockerExists -Parts @('network', 'inspect', $NetworkName)) { Deny 'test network remains' }
     Remove-Item -LiteralPath $EnvFile -Force
     Remove-Item -LiteralPath $OwnerFile -Force
+    if (Test-Path -LiteralPath $ManifestFile) { Remove-Item -LiteralPath $ManifestFile -Force }
     Remove-Item -LiteralPath $RunDir -Force
     Write-Output "Removed verified disposable run: $RunId"
 }
