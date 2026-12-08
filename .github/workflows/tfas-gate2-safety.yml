@@ -53,7 +53,7 @@ jobs:
         run: python -m unittest discover -s tests/framework -p test_environment_safety.py -v
 
   runtime-linux:
-    name: Disposable Ubuntu runtime integration
+    name: Disposable Ubuntu runtime and isolation verification
     needs: safety-linux
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -61,39 +61,89 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Verify startup, ownership, readiness and scoped teardown
+      - name: Verify two independent stacks, marker refusal, recovery and no resource leakage
         shell: bash
         run: |
           set -euo pipefail
           before_volumes="$(docker volume ls -q | sort)"
           before_networks="$(docker network ls -q | sort)"
           before_containers="$(docker ps -aq | sort)"
-          start_log="$(mktemp)"
-          run_id=""
+          log_a="$(mktemp)"
+          log_b="$(mktemp)"
+          run_a=""
+          run_b=""
           cleanup() {
-            if [[ -n "$run_id" && -d ".test-runs/$run_id" ]]; then
-              echo "Attempting only identity-verified partial-run recovery"
-              bash scripts/test-e2e.sh recover "$run_id" || true
-            fi
-            rm -f "$start_log"
+            # Never bypass the identity guards, even on CI error.
+            for owned in "$run_b" "$run_a"; do
+              if [[ -n "$owned" && -d ".test-runs/$owned" ]]; then
+                echo "Attempting only identity-verified partial-run recovery"
+                bash scripts/test-e2e.sh recover "$owned" || true
+              fi
+            done
+            rm -f "$log_a" "$log_b"
           }
           trap cleanup EXIT
+
           set +e
-          bash scripts/test-e2e.sh start >"$start_log" 2>&1
-          start_result=$?
+          bash scripts/test-e2e.sh start >"$log_a" 2>&1
+          result_a=$?
           set -e
-          cat "$start_log"
-          run_id="$(sed -n 's/^Run ID: //p' "$start_log" | head -n 1)"
-          [[ "$start_result" -eq 0 ]] || exit "$start_result"
-          [[ "$run_id" =~ ^tfas-[0-9a-f]{16}$ ]] || exit 1
-          bash scripts/test-e2e.sh status "$run_id"
-          # The verified stop must remove only resources created during this job.
-          bash scripts/test-e2e.sh stop "$run_id"
-          run_id=""
+          cat "$log_a"
+          run_a="$(sed -n 's/^Run ID: //p' "$log_a" | head -n 1)"
+          [[ "$result_a" -eq 0 ]] || exit "$result_a"
+          [[ "$run_a" =~ ^tfas-[0-9a-f]{16}$ ]] || exit 1
+          bash scripts/test-e2e.sh status "$run_a"
+
+          # Start a second distinct Compose project while the first is running.
+          set +e
+          bash scripts/test-e2e.sh start >"$log_b" 2>&1
+          result_b=$?
+          set -e
+          cat "$log_b"
+          run_b="$(sed -n 's/^Run ID: //p' "$log_b" | head -n 1)"
+          [[ "$result_b" -eq 0 ]] || exit "$result_b"
+          [[ "$run_b" =~ ^tfas-[0-9a-f]{16}$ ]] || exit 1
+          [[ "$run_a" != "$run_b" ]] || { echo "Run ID collision"; exit 1; }
+          bash scripts/test-e2e.sh status "$run_a"
+          bash scripts/test-e2e.sh status "$run_b"
+
+          docker volume inspect "${run_a}_postgres_data" >/dev/null
+          docker volume inspect "${run_b}_postgres_data" >/dev/null
+          port_a="$(docker compose --project-name "$run_a" \
+            --file infra/testing/compose.e2e.yml \
+            --env-file ".test-runs/$run_a/stack.env" port frontend 80)"
+          port_b="$(docker compose --project-name "$run_b" \
+            --file infra/testing/compose.e2e.yml \
+            --env-file ".test-runs/$run_b/stack.env" port frontend 80)"
+          [[ "$port_a" != "$port_b" ]] ||
+            { echo "Test stacks share a published frontend port"; exit 1; }
+          [[ "$port_a" == 127.0.0.1:* && "$port_b" == 127.0.0.1:* ]] ||
+            { echo "Test stack bound outside loopback"; exit 1; }
+          echo "PASS: two concurrent test stacks use independent volumes and ports"
+
+          # Break only stack B's disposable identity marker. Normal stop must
+          # refuse; controlled recovery may remove its owned partial resources.
+          docker compose --project-name "$run_b" \
+            --file infra/testing/compose.e2e.yml \
+            --env-file ".test-runs/$run_b/stack.env" \
+            exec -T postgres psql -X -q -v ON_ERROR_STOP=1 \
+            -U tfas_owner -d "tfas_${run_b#tfas-}" \
+            -c 'DROP TABLE public.tfas_environment_identity;'
+          if bash scripts/test-e2e.sh stop "$run_b"; then
+            echo "Unsafe: normal stop succeeded despite missing DB marker"
+            exit 1
+          fi
+          bash scripts/test-e2e.sh recover "$run_b"
+          run_b=""
+          echo "PASS: invalid DB marker blocked normal stop; verified recovery succeeded"
+
+          bash scripts/test-e2e.sh status "$run_a"
+          bash scripts/test-e2e.sh stop "$run_a"
+          run_a=""
           [[ "$before_volumes" == "$(docker volume ls -q | sort)" ]] ||
             { echo "Unexpected volume changes after cleanup"; exit 1; }
           [[ "$before_networks" == "$(docker network ls -q | sort)" ]] ||
             { echo "Unexpected network changes after cleanup"; exit 1; }
           [[ "$before_containers" == "$(docker ps -aq | sort)" ]] ||
             { echo "Unexpected container changes after cleanup"; exit 1; }
-          echo "PASS: disposable stack started, verified and removed without residual resources"
+          echo "PASS: no unowned Docker resource changed or remained"
