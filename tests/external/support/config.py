@@ -14,6 +14,7 @@ import re
 import stat
 import subprocess
 from dataclasses import dataclass, field
+from typing import ClassVar
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -41,6 +42,8 @@ class DisposableConfigurationError(ValueError):
 @dataclass(frozen=True, slots=True)
 class TestRunConfig:
     """Immutable verified metadata; administrator password never appears in repr."""
+
+    __test__: ClassVar[bool] = False  # Configuration model, not a pytest test class.
 
     run_id: str
     root: Path = field(repr=False)
