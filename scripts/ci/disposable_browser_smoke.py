@@ -24,7 +24,33 @@ def _login(driver, wait, base_url: str, email: str, password: str) -> None:
     driver.find_element(By.ID, "inputUsername").send_keys(email)
     driver.find_element(By.ID, "password").send_keys(password)
     driver.find_element(By.CSS_SELECTOR, "button.btn-success").click()
-    _wait_for_url(wait, "/message")
+    try:
+        _wait_for_url(wait, "/message")
+    except TimeoutException as exc:
+        # Keep diagnostics useful without printing credentials or JWT contents.
+        route = urlparse(driver.current_url).path
+        has_token = bool(driver.execute_script(
+            "return window.localStorage.getItem('authToken')"
+        ))
+        alerts = [element.text[:250] for element in driver.find_elements(
+            By.CSS_SELECTOR, "[role='alert']"
+        )]
+        resources = driver.execute_script(
+            "return performance.getEntriesByType('resource')"
+            ".filter(e => e.name.includes('/api/v1/authentication'))"
+            ".map(e => ({status: e.responseStatus, duration: Math.round(e.duration)}));"
+        )
+        browser_errors = [
+            entry.get("message", "")[:400]
+            for entry in driver.get_log("browser")
+            if entry.get("level") == "SEVERE"
+        ][-5:]
+        raise AssertionError(
+            f"Angular login remained on route={route!r}; "
+            f"token stored={has_token}; alerts={alerts!r}; "
+            f"auth resource={resources!r}; "
+            f"browser errors={browser_errors!r}"
+        ) from exc
     wait.until(lambda d: d.execute_script(
         "return !!window.localStorage.getItem('authToken')"
     ))
@@ -56,6 +82,7 @@ def browser_acceptance(
     options.add_argument("--window-size=1440,1000")
     options.add_argument("--disable-extensions")
     options.add_argument("--no-first-run")
+    options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
 
     # The GitHub-hosted Ubuntu runner provides Chrome and a matching driver.
     # Do not bypass browser behavior with JavaScript-injected authentication.
