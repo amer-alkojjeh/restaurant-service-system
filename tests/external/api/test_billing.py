@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 
 import pytest
-
 from tests.external.support.api_client import ApiClient
 from tests.external.support.business_fixtures import Checkout, Waiter, json_object, json_records
 

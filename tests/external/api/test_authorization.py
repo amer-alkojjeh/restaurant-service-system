@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from tests.external.support.api_client import ApiClient
 from tests.external.support.business_fixtures import Waiter
 from tests.external.support.data_factories import SyntheticDataFactory
