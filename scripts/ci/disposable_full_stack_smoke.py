@@ -174,9 +174,19 @@ def main() -> None:
     admin = login(ADMIN_EMAIL, admin_password)
     waiter = login(WAITER_EMAIL, waiter_password)
 
+    # Diagnose signed-in identity before testing restrictions. Never print JWTs.
+    def jwt_subject(token: str) -> str:
+        encoded = token.split(".")[1]
+        decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        return json.loads(decoded.decode("utf-8"))["sub"]
+
+    if jwt_subject(admin) != ADMIN_EMAIL or jwt_subject(waiter) != WAITER_EMAIL:
+        raise AssertionError("Login tokens do not represent the requested identities.")
+
+    http("GET", "/api/v1/messages", 200, token=waiter)
+    print("PASS waiter authentication and permitted read route")
     http("GET", "/api/v1/users", 200, token=admin)
     http("GET", "/api/v1/users", 403, token=waiter)
-    http("GET", "/api/v1/messages", 200, token=waiter)
     http("POST", "/api/v1/tables", 401,
          body={"tableNum": 7791001, "seatCount": 4, "active": True})
     http("POST", "/api/v1/tables", 403, token=waiter,
