@@ -171,31 +171,40 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     }
 
     @Override
+    @Transactional
     public RestaurantTable clone(Long id) {
-        Optional<RestaurantTable> tableOptional = restaurantTableRepository.findById(id);
-        if (tableOptional.isPresent()) {
-            RestaurantTable tableFound = tableOptional.get();
-            RestaurantTable tableClone = RestaurantTable.RestaurantTableBuilder.aTable()
-                .withActive(tableFound.getActive())
-                .withPosDescription(tableFound.getPosDescription())
-                .withSeatCount(tableFound.getSeatCount())
-                .build();
+        // Acquire the PostgreSQL table-write lock before reading either the source
+        // or a free table number. The lock is held until this transaction commits.
+        restaurantTableRepository.lockTableNumberAllocation();
 
-            Point sourceCoordinates = tableFound.getCenterCoordinates();
-            if (sourceCoordinates != null) {
-                tableClone.setCenterCoordinates(new Point(sourceCoordinates.getX(), sourceCoordinates.getY()));
-            }
+        RestaurantTable tableFound = restaurantTableRepository.findById(id)
+            .orElseThrow(() -> new NotFoundException(
+                String.format("Clone failed: No table with supplied ID %s was found!", id)));
 
-            for (long tableNum = tableFound.getTableNum() + 1; tableNum < Long.MAX_VALUE; tableNum++) {
-                if (restaurantTableRepository.findNumberOfTablesWithTableNum(tableNum) == 0) {
-                    tableClone.setTableNum(tableNum);
-                    break;
-                }
+        long candidate = tableFound.getTableNum();
+        Long availableNumber = null;
+        while (candidate < Long.MAX_VALUE) {
+            candidate++;
+            if (restaurantTableRepository.findNumberOfTablesWithTableNum(candidate) == 0L) {
+                availableNumber = candidate;
+                break;
             }
-            //actually I could throw a custom exception if there was no free tableNum available, but this scenario is practically impossible
-            return restaurantTableRepository.save(tableClone);
         }
-        else throw new NotFoundException(String.format("Clone failed: No table with supplied ID %s was found!", id));
+        if (availableNumber == null) {
+            throw new DependentDataException(
+                "Cannot clone table: no higher table number is available.");
+        }
+
+        RestaurantTable tableClone = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(availableNumber)
+            .withActive(tableFound.getActive())
+            .withPosDescription(tableFound.getPosDescription())
+            .withSeatCount(tableFound.getSeatCount())
+            .build();
+
+        tableClone.setCenterCoordinates(
+            copyCoordinatesWithoutId(tableFound.getCenterCoordinates()));
+        return restaurantTableRepository.save(tableClone);
     }
 
     @Override
