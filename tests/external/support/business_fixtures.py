@@ -80,9 +80,12 @@ def jwt_subject(token: str) -> str:
         value = json.loads(base64.urlsafe_b64decode(encoded))
     except (ValueError, UnicodeError, json.JSONDecodeError):
         raise AssertionError("JWT payload is not readable JSON") from None
-    if not isinstance(value, dict) or not isinstance(value.get("sub"), str):
+    if not isinstance(value, dict):
         raise AssertionError("JWT does not contain a string subject")
-    return value["sub"]
+    subject = value.get("sub")
+    if not isinstance(subject, str):
+        raise AssertionError("JWT does not contain a string subject")
+    return subject
 
 
 def authenticate(client: ApiClient, email: str, password: str) -> str:
