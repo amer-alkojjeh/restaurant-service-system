@@ -13,6 +13,10 @@ scripts/ci/disposable_full_stack_smoke.py.
 
 The smoke script:
 
+- Sends an actual same-origin browser-style login request with an `Origin` header
+  through Nginx, and verifies that a foreign origin is rejected. The proxy
+  preserves the browser-visible host *including its port* for Spring's
+  same-origin CORS check; the source of a prior HTTP 403 login defect.
 - Uses only http://127.0.0.1:4200, the workflow's disposable database and
   randomly generated CI-only passwords.
 - Verifies login success/failure, anonymous rejection, administrator/waiter
