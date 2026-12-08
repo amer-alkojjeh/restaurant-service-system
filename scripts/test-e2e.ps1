@@ -26,7 +26,7 @@ $BackendUrl = ''
 
 function Deny([string] $Reason) { throw "TFAS safety refusal: $Reason" }
 
-function Docker([string[]] $Parts) {
+function InvokeDockerCli([string[]] $Parts) {
     try { $Output = & docker @Parts 2>&1 }
     catch { Deny 'Docker invocation failed' }
     if ($LASTEXITCODE -ne 0) { Deny 'Docker command failed' }
@@ -39,7 +39,7 @@ function DockerExists([string[]] $Parts) {
 }
 function Compose([string[]] $Parts) {
     $Full = @('compose', '--project-name', $RunId, '--file', $ComposeFile, '--env-file', $EnvFile) + $Parts
-    return (Docker -Parts $Full)
+    return (InvokeDockerCli -Parts $Full)
 }
 
 function CheckHost {
@@ -48,12 +48,12 @@ function CheckHost {
     if (@(Get-ChildItem Env: | Where-Object { $_.Name -like 'TFAS_*' }).Count -ne 0) {
         Deny 'TFAS_* env overrides forbidden'
     }
-    $Context = Docker -Parts @('context', 'show')
-    $Endpoint = Docker -Parts @('context', 'inspect', $Context, '--format', '{{.Endpoints.docker.Host}}')
+    $Context = InvokeDockerCli -Parts @('context', 'show')
+    $Endpoint = InvokeDockerCli -Parts @('context', 'inspect', $Context, '--format', '{{.Endpoints.docker.Host}}')
     if ($Endpoint -notmatch '^(unix|npipe)://') { Deny 'nonlocal Docker endpoint' }
-    $OsType = Docker -Parts @('info', '--format', '{{.OSType}}')
+    $OsType = InvokeDockerCli -Parts @('info', '--format', '{{.OSType}}')
     if ($OsType -ne 'linux') { Deny 'Linux container engine required' }
-    [void] (Docker -Parts @('compose', 'version'))
+    [void] (InvokeDockerCli -Parts @('compose', 'version'))
 }
 
 function RunFields {
@@ -93,9 +93,9 @@ function CheckState {
     }
 }
 
-function InspectLabel([string[]] $Parts) { return (Docker -Parts $Parts) }
+function InspectLabel([string[]] $Parts) { return (InvokeDockerCli -Parts $Parts) }
 function VerifyResources([bool] $Full) {
-    $Ids = @( (Docker -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) -split '\r?\n' |
+    $Ids = @( (InvokeDockerCli -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) -split '\r?\n' |
         Where-Object { $_ -ne '' })
     foreach ($Cid in $Ids) {
         $Own = InspectLabel -Parts @('inspect', '--format', '{{index .Config.Labels "com.ameralkojjeh.tfas.run"}}', $Cid)
@@ -221,7 +221,7 @@ function StartRun {
     [IO.File]::WriteAllText($EnvFile, ($Vars + [Environment]::NewLine))
     Remove-Variable DbPassword, JwtSecret, AdminPassword, Vars
     CheckState
-    if (Docker -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) {
+    if (InvokeDockerCli -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) {
         Deny 'run already has project containers'
     }
     if (DockerExists -Parts @('volume', 'inspect', $VolumeName)) { Deny 'run volume exists' }
@@ -256,7 +256,7 @@ function StopRun([bool] $Recovery) {
     VerifyResources (-not $Recovery)
     if (-not $Recovery) { VerifyMarker }
     [void](Compose -Parts @('down', '--volumes'))
-    if (Docker -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) {
+    if (InvokeDockerCli -Parts @('ps', '-aq', '--filter', "label=com.docker.compose.project=$RunId")) {
         Deny 'project containers remain after cleanup'
     }
     if (DockerExists -Parts @('volume', 'inspect', $VolumeName)) { Deny 'test volume remains' }
