@@ -1,6 +1,7 @@
 package com.spring.restaurant.backend.config;
 
 import com.spring.restaurant.backend.config.properties.SecurityProperties;
+import jakarta.servlet.DispatcherType;
 import com.spring.restaurant.backend.security.JwtAuthenticationFilter;
 import com.spring.restaurant.backend.security.JwtAuthorizationFilter;
 import com.spring.restaurant.backend.security.JwtTokenizer;
@@ -75,6 +76,9 @@ public class SecurityConfig {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
+                // Servlet ERROR redispatch must retain the original 403/409/etc.
+                // Direct normal requests to protected API paths still require auth.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(whiteListedRequests).permitAll()
                 .anyRequest().authenticated()
             )
