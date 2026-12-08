@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.external.support.config import (
-    TestConfigurationError,
+    DisposableConfigurationError,
     load_run_config,
     verify_live_run,
 )
@@ -68,7 +68,7 @@ class TestRunConfiguration(unittest.TestCase):
         self.assertNotIn("c" * 64, repr(config))
 
     def test_invalid_run_id_rejected_before_path_access(self) -> None:
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, "../restaurant_db")
 
     def test_symlink_run_state_refused(self) -> None:
@@ -77,67 +77,67 @@ class TestRunConfiguration(unittest.TestCase):
             link.symlink_to(self.run_dir, target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest("Symlinks not available to the test account")
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, link.name)
 
     def test_mismatched_owner_refused(self) -> None:
         self.owner.write_text("tfas-0000000000000000", encoding="utf-8")
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_remote_url_refused(self) -> None:
         self.data["frontend_url"] = "https://example.invalid"
         self.write_manifest()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_nonloopback_url_refused(self) -> None:
         self.data["frontend_url"] = "http://0.0.0.0:41234"
         self.write_manifest()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_urls_cannot_share_port(self) -> None:
         self.data["backend_url"] = self.data["frontend_url"]
         self.write_manifest()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_manifest_owner_mismatch_refused(self) -> None:
         self.data["project"] = "other-project"
         self.write_manifest()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_unknown_manifest_field_refused(self) -> None:
         self.data["unknown"] = "unverified"
         self.write_manifest()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_missing_secret_refused(self) -> None:
         self.credentials.pop("TFAS_ADMIN_PASSWORD")
         self.write_credentials()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_duplicate_environment_key_refused(self) -> None:
         with self.creds.open("a", encoding="utf-8") as file:
             file.write(f"TFAS_DB_NAME=tfas_{TOKEN}\n")
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_wrong_database_identity_refused(self) -> None:
         self.credentials["TFAS_DB_NAME"] = "restaurant_db"
         self.write_credentials()
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     def test_unprotected_secret_permissions_refused_on_posix(self) -> None:
         if os.name == "nt":
             self.skipTest("POSIX permission bits do not apply on Windows")
         self.creds.chmod(0o644)
-        with self.assertRaises(TestConfigurationError):
+        with self.assertRaises(DisposableConfigurationError):
             load_run_config(self.root, RUN_ID)
 
     @patch("tests.external.support.config.subprocess.run")
@@ -148,7 +148,7 @@ class TestRunConfiguration(unittest.TestCase):
         fake = Mock(returncode=1, stderr="password=VERY-SECRET", stdout="")
         execute.return_value = fake  # type: ignore[attr-defined]
         config = load_run_config(self.root, RUN_ID)
-        with self.assertRaises(TestConfigurationError) as found:
+        with self.assertRaises(DisposableConfigurationError) as found:
             verify_live_run(config)
         self.assertNotIn("VERY-SECRET", str(found.exception))
         self.assertNotIn(config.admin_password, str(found.exception))
