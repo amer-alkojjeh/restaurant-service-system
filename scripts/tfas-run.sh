@@ -28,7 +28,8 @@ case "$ACTION" in
     [[ "$#" -ge 3 ]] || usage
     NODE_ID="$3"
     MODE="${4:-headless}"
-    [[ "$NODE_ID" =~ ^tests/external/(api|browser)/test_[a-z0-9_]+\.py::test_[a-z0-9_]+$ ]] ||
+    node_pattern='^tests/external/(api|browser)/test_[a-z0-9_]+\.py::test_[a-z0-9_]+(\[[A-Za-z0-9_./-]+\])?$'
+    [[ "$NODE_ID" =~ $node_pattern ]] ||
       fail 'only an allowlisted external pytest function node ID can run' ;;
   *) usage ;;
 esac

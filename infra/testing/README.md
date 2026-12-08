@@ -1,3 +1,5 @@
+> **Current execution:** Gates 2–6 and three Ubuntu CI full-suite repeatability runs have passed. Use the [WP-07 developer verification guide](../../docs/architecture/test-framework-developer-verification.md) for executable Windows/POSIX API, browser, recovery and local debugging commands. The Gate 2 checklist below records the original isolated-infrastructure design; native Windows Docker Desktop/visible Chrome acceptance is intentionally still open. See the [WP-08 cutover ledger](../../docs/architecture/test-framework-cutover-ledger.md) before any legacy removal.
+
 # TFAS-001 — Disposable test stack (Gate 2)
 
 **Status:** Gate 2 safety accepted; independent API, browser and recovery verification is implemented. WP-07 local/CI reproducibility is under verification. Native Windows Docker Desktop live acceptance remains open.

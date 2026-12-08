@@ -5,6 +5,27 @@ interactive floor layout, invoicing, and full administrative control over users 
 using **Angular**, **Spring Boot**, **Docker**, and deployed to **Azure** with a **CI/CD pipeline** powered by GitHub
 Actions.
 
+## Automated testing — current migration state
+
+The project maintains its original Java 21 backend, Angular frontend, Flyway
+migration and container verification jobs. In the separate
+`deployment/production-readiness` working branch, a parallel, fully disposable
+**pytest API + Selenium/Chrome browser + PostgreSQL backup/restore** suite is
+also available with verified local/CI runner commands for Linux and Windows.
+The test stack uses generated credentials, random loopback ports, isolated
+volumes, positive resource identity checks and restricted cleanup; never run
+test recovery against the ordinary developer or production database.
+
+- [Start, debug and stop a verified disposable run](docs/architecture/test-framework-developer-verification.md)
+- [Frozen 79-obligation parity review and WP-08 cutover conditions](docs/architecture/test-framework-cutover-ledger.md)
+- [Independent staging and deployment acceptance](docs/staging-acceptance.md)
+
+**Status:** Seven workflow groups and three separate 25-test Ubuntu full-suite
+CI runs were green at `c4b7c65`. Native Windows Docker Desktop and visible
+Chrome acceptance remain open (WP-07). The original CI-only smoke is retained;
+WP-08 is an evidence-led migration and does not authorize deleting legacy
+checks, merging to `master` or deploying to Azure.
+
 ## Tech Stack
 
 [![Backend Build](https://img.shields.io/github/actions/workflow/status/amertu/restaurant-service-system/master_restaurant-backend.yml?branch=master&label=backend-build&logo=github)](https://github.com/amertu/restaurant-service-system/actions/workflows/master_restaurant-backend.yml)

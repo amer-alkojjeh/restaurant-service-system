@@ -29,6 +29,10 @@ boolean JWT-presence flag, alert count, authentication resource status/duration
 and classified severe console events. No token, credentials, raw console text,
 request body, raw alert text or unredacted screenshot is saved.
 
-The legacy Selenium script stays in the original CI workflow until the parity
-and recovery/cutover gates are complete. Native Windows Docker Desktop live
-verification and a three-run repeatability check remain WP-07.
+The original CI-only Selenium smoke remains active during the parallel WP-08
+cutover. The independent database recovery gate and **three clean full-suite
+Ubuntu CI runs** have passed. Native Windows Docker Desktop and real visible
+Chrome debugger evidence remain open in WP-07; see the
+[WP-08 parity ledger](../../../docs/architecture/test-framework-cutover-ledger.md).
+Every browser case, including parametrized cases if introduced, can be
+selected by the local/CI runner without editing unrelated test functions.

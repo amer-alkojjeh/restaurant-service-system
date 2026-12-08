@@ -137,10 +137,13 @@ verification is a separate earlier acceptance gate.
 
 ## 6. WP-07 evidence checklist
 
-- [ ] Three clean Gate 7 complete-suite Ubuntu runs at the same commit.
-- [ ] Windows dependency-lock installation, IANA timezone and fake-Docker
-  CLI refusal checks succeed on Windows GitHub-hosted runners.
-- [ ] Legacy production-readiness and Gates 2–6 remain green at that commit.
+- [x] Three clean Gate 7 complete-suite Ubuntu runs at the same commit
+  (25/25 API/browser tests plus eight recovery contracts per run):
+  [GitHub Actions 48139742115](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742115).
+- [x] Windows dependency-lock installation, IANA timezone and fake-Docker
+  CLI refusal checks succeed on Windows GitHub-hosted runners (same run).
+- [x] Legacy production-readiness and Gates 2–6 remain green at the same
+  `c4b7c65` revision; see the [WP-08 cutover ledger](test-framework-cutover-ledger.md).
 - [ ] A **real local Windows Docker Desktop** run starts, verifies, executes
   API, browser and recovery tests, and stops without touching unrelated data.
 - [ ] A **real visible Chrome debugging session** is observed on that workstation

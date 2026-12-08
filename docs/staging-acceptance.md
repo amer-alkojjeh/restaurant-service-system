@@ -54,6 +54,35 @@ Docker volume with down -v on completion. Never reuse the script or fixture
 injection on a real staging or production database. No real credentials or
 guest personal information belong in CI.
 
+## Additional isolated test-framework verification (parallel WP-08 migration)
+
+The approved [TFAS-001 architecture](architecture/test-framework-architecture-specification.md)
+now has an independently runnable Python pytest API suite (28 original API
+obligations), Selenium/Chrome browser suite (19 original UI obligations), and
+infrastructure-owned PostgreSQL persistence/backup/restore checks (8 original
+recovery obligations). The [frozen source-to-successor ledger](architecture/test-framework-cutover-ledger.md)
+maps all **79** original testing and CI obligations to real source owners.
+
+The new safety controller uses a distinct labeled Compose project, generated
+test identities and passwords, random local loopback ports and strict scoped
+teardown. Linux GitHub Actions has verified independent API and browser
+acceptance, database recovery, and **three distinct complete 25-case pytest
+suite runs** with successful cleanup. The dependency-locked Windows runner
+has passed parsing, timezone and fake-Docker safety checks on hosted Windows
+CI, **not** native local Docker Desktop/visible Chrome acceptance.
+
+The original `.github/workflows/production-readiness-ci.yml` workflow and
+both `scripts/ci/disposable_*.py` smoke scripts are intentionally **retained
+and active** until the pending Windows WP-07 gate and final WP-08 sign-off.
+The original legacy CI path still uses `.env.example` and its own short-lived
+Compose project. The new isolated controller's resource guarantees must not
+be attributed to that unchanged legacy path. Use the new controller only
+when explicitly testing its owned disposable environment.
+
+None of these runs proves real Azure staging, production database recovery,
+manual browser acceptance, secret rotation, deployed API routing, or readiness
+to merge/deploy. The independent requirements below remain mandatory.
+
 ## Required independent staging verification
 
 Before treating a *real staging release* as accepted, record the exact commit

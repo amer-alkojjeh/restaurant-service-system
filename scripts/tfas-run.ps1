@@ -19,7 +19,7 @@ function Deny([string] $Reason) { throw "TFAS runner refusal: $Reason" }
 if ($env:OS -ne 'Windows_NT') { Deny 'use tfas-run.sh on POSIX hosts' }
 if ($RunId -cnotmatch '^tfas-[0-9a-f]{16}$') { Deny 'invalid disposable run ID' }
 if ($Action -eq 'single') {
-    if ($NodeId -cnotmatch '^tests/external/(api|browser)/test_[a-z0-9_]+\.py::test_[a-z0-9_]+$') {
+    if ($NodeId -cnotmatch '^tests/external/(api|browser)/test_[a-z0-9_]+\.py::test_[a-z0-9_]+(\[[A-Za-z0-9_./-]+\])?$') {
         Deny 'only an allowlisted external pytest function node ID can run'
     }
 } elseif ($NodeId) {

@@ -24,5 +24,8 @@ python -m pytest tests/external/api/test_authentication.py::test_wrong_password 
 ```
 
 An actual generated ID is required; the placeholder is not executable.
-Gate 4 CI runs the same test files. Browser acceptance and recovery remain
-with the legacy smoke verification until WP-05 and WP-06 migrate them.
+Gate 4 CI runs the same test files. Independent Selenium browser acceptance
+(WP-05) and PostgreSQL recovery (WP-06) are also implemented and verified.
+The original CI-only smoke remains active during the **parallel cutover**;
+see the [WP-08 parity and cutover ledger](../../../docs/architecture/test-framework-cutover-ledger.md).
+Native Windows Docker Desktop/headed debugging evidence remains open in WP-07.

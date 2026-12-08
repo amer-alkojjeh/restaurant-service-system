@@ -1,3 +1,5 @@
+> **Historical Gate 3 foundation reference (superseded for operational instructions).** The API, Selenium browser, infrastructure recovery and reproducibility workflows are now implemented on `deployment/production-readiness`. For current commands, prerequisites, Windows testing and debugging use the [WP-07 developer verification guide](test-framework-developer-verification.md). For the exact 79-obligation mapping, staged WP-08 cutover conditions and outstanding native Windows requirements use the [WP-08 cutover ledger](test-framework-cutover-ledger.md). The rest of this document remains a dated Gate 3 record, not today's execution guide.
+
 # TFAS-001 — Python test framework developer guide (Gate 3)
 
 **Stage:** Gate 3 foundation; API/business and browser test migration are **not implemented** yet.  

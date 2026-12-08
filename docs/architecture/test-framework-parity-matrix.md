@@ -172,3 +172,8 @@ This is the **Gate 1 frozen static source inventory**, not proof of parity after
 - [ADR register](test-framework-adrs.md)
 - [Engineering handoff](../handoffs/2026-12-08-testing-architecture-handoff.md)
 - [Staging acceptance boundaries](../staging-acceptance.md)
+
+
+## Implementation traceability addendum (WP-08)
+
+The 79 rows above are a deliberately **frozen source inventory**, including the original proposed successor identifiers. The source contracts and references have not been rewritten. The [WP-08 cutover ledger](test-framework-cutover-ledger.md) resolves every row to an actually present successor path/function, cites passing Ubuntu CI evidence, and explicitly records dual-run CI boundaries and outstanding native Windows acceptance. Legacy smoke retirement remains blocked until the remaining gate is satisfied and the owner authorizes cutover.
