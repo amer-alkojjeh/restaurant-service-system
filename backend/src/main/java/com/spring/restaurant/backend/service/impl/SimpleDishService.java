@@ -46,6 +46,8 @@ public class SimpleDishService implements DishService {
     @Override
     public Dish add(Dish dish) {
         LOGGER.debug("Save dish");
+        // A create request must never merge into an existing catalogue record.
+        dish.setId(null);
         return dishRepository.save(dish);
     }
 
