@@ -113,6 +113,8 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         fake_script = self.fake_dir / "fake_docker.py"
         fake_script.write_text(FAKE_DOCKER, encoding="utf-8")
         if os.name == "nt":
+            shutil.copyfile(ROOT / "tests" / "framework" / "fake_docker_windows.ps1",
+                            scripts / "fake_docker_windows.ps1")
             (self.fake_dir / "docker.cmd").write_text(
                 '@echo off\r\npython "%~dp0fake_docker.py" %*\r\nexit /b %errorlevel%\r\n',
                 encoding="ascii",
@@ -140,7 +142,7 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         env.update(changes)
         if os.name == "nt":
             command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                       "Bypass", "-File", str(self.root / "scripts" / "test-e2e.ps1"),
+                       "Bypass", "-File", str(self.root / "scripts" / "fake_docker_windows.ps1"),
                        action, run_id]
         else:
             command = ["bash", str(self.root / "scripts" / "test-e2e.sh"), action, run_id]
