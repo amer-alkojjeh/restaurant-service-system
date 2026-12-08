@@ -314,10 +314,17 @@ jobs:
             -c "SELECT COUNT(*) FROM application_user WHERE email = 'ci-persistence@example.invalid';" | tr -d '\r')
           test "$count" = "1" || { echo "Database data was not retained"; exit 1; }
 
-      - name: Exercise full-stack business flows and test database restore
+      - name: Prepare disposable headless browser acceptance
+        run: |
+          set -euo pipefail
+          command -v google-chrome
+          python3 -m venv "$RUNNER_TEMP/restaurant-e2e-python"
+          "$RUNNER_TEMP/restaurant-e2e-python/bin/python" -m pip install --disable-pip-version-check selenium==4.38.0
+
+      - name: Exercise browser, full-stack business flows and database restore
         env:
           CI_DISPOSABLE_STACK: '1'
-        run: python3 scripts/ci/disposable_full_stack_smoke.py
+        run: "$RUNNER_TEMP/restaurant-e2e-python/bin/python" scripts/ci/disposable_full_stack_smoke.py
 
       - name: Clean up disposable stack
         if: always()
