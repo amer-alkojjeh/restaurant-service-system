@@ -29,9 +29,7 @@ class RecoverySafetyContractTests(unittest.TestCase):
         scripts = self.root / "scripts"
         scripts.mkdir()
         (self.root / "infra" / "testing").mkdir(parents=True)
-        for name in (
-            "test-e2e.sh", "test-e2e.ps1", "test-recovery.sh", "test-recovery.ps1"
-        ):
+        for name in ("test-e2e.sh", "test-e2e.ps1", "test-recovery.sh", "test-recovery.ps1"):
             shutil.copyfile(ROOT / "scripts" / name, scripts / name)
         shutil.copyfile(
             ROOT / "infra" / "testing" / "compose.e2e.yml",
@@ -59,7 +57,8 @@ class RecoverySafetyContractTests(unittest.TestCase):
                     "backend_url": "http://127.0.0.1:42124",
                 },
                 separators=(",", ":"),
-            ) + "\n",
+            )
+            + "\n",
             encoding="utf-8",
         )
         self.fake_dir = self.root / "fake-bin"
@@ -95,9 +94,15 @@ class RecoverySafetyContractTests(unittest.TestCase):
         env.update(changes)
         if os.name == "nt":
             command = [
-                "powershell.exe", "-NoProfile", "-NonInteractive",
-                "-ExecutionPolicy", "Bypass", "-File",
-                str(self.root / "scripts" / "test-recovery.ps1"), "run", run_id,
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(self.root / "scripts" / "test-recovery.ps1"),
+                "run",
+                run_id,
             ]
         else:
             command = ["bash", str(self.root / "scripts" / "test-recovery.sh"), "run", run_id]
@@ -107,8 +112,14 @@ class RecoverySafetyContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         if self.log.exists():
             commands = self.log.read_text(encoding="utf-8")
-            for forbidden in ("--force-recreate", "pg_dump", "pg_restore",
-                              "createdb", "dropdb", "tfas_recovery_probe"):
+            for forbidden in (
+                "--force-recreate",
+                "pg_dump",
+                "pg_restore",
+                "createdb",
+                "dropdb",
+                "tfas_recovery_probe",
+            ):
                 self.assertNotIn(forbidden, commands)
         self.assertFalse((self.root / "stopped.txt").exists())
 
@@ -134,9 +145,7 @@ class RecoverySafetyContractTests(unittest.TestCase):
         self.assert_no_recovery_mutation(self.attempt(FAKE_TFAS_MODE="wrong-marker"))
 
     def test_overridden_docker_host_refused(self) -> None:
-        self.assert_no_recovery_mutation(
-            self.attempt(DOCKER_HOST="tcp://untrusted.invalid:2375")
-        )
+        self.assert_no_recovery_mutation(self.attempt(DOCKER_HOST="tcp://untrusted.invalid:2375"))
 
     def test_rest_seeder_rejects_non_disposable_identity_before_io(self) -> None:
         from infra.testing.recovery.seed_records import seed
