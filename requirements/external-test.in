@@ -1,0 +1,7 @@
+# TFAS-001 Gate 3: directly selected external test and quality dependencies.
+# Compiled using CPython 3.12; install ONLY from the hashed external-test.lock.
+# Selenium deliberately matches the last proven CI acceptance baseline.
+pytest==9.2.0
+selenium==4.38.0
+ruff==0.17.6
+mypy==2.4.1
