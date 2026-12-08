@@ -1,0 +1,46 @@
+name: TFAS Gate 2 safety verification
+
+on:
+  push:
+    branches:
+      - deployment/production-readiness
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tfas-safety-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safety-linux:
+    name: POSIX safety-negative tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Bash parser
+        run: bash -n scripts/test-e2e.sh
+      - name: Exercise fake-Docker safety matrix
+        run: python -m unittest discover -s tests/framework -p test_environment_safety.py -v
+
+  safety-windows:
+    name: Windows PowerShell safety-negative tests
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise fake-Docker safety matrix
+        shell: pwsh
+        run: python -m unittest discover -s tests/framework -p test_environment_safety.py -v
