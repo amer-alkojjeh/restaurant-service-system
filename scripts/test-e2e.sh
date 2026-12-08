@@ -13,6 +13,7 @@ TOKEN=""
 RUN_DIR=""
 ENV_FILE=""
 OWNER_FILE=""
+MANIFEST_FILE=""
 DB_NAME=""
 VOLUME=""
 NETWORK=""
@@ -42,13 +43,14 @@ run_fields() {
   RUN_DIR="$STATE_ROOT/$RUN_ID"
   ENV_FILE="$RUN_DIR/stack.env"
   OWNER_FILE="$RUN_DIR/owner.id"
+  MANIFEST_FILE="$RUN_DIR/manifest.json"
   VOLUME="${RUN_ID}_postgres_data"
   NETWORK="${RUN_ID}_default"
 }
 
 check_state() {
   run_fields
-  [[ ! -L "$STATE_ROOT" && ! -L "$RUN_DIR" && ! -L "$ENV_FILE" && ! -L "$OWNER_FILE" ]] ||
+  [[ ! -L "$STATE_ROOT" && ! -L "$RUN_DIR" && ! -L "$ENV_FILE" && ! -L "$OWNER_FILE" && ! -L "$MANIFEST_FILE" ]] ||
     fail "run-state symlinks are forbidden"
   [[ -d "$RUN_DIR" && -f "$OWNER_FILE" && -f "$ENV_FILE" ]] ||
     fail "missing run identity/credential files"
@@ -155,12 +157,31 @@ bootstrap_marker_and_administrator() {
   local password
   password="$(sed -n 's/^TFAS_ADMIN_PASSWORD=//p' "$ENV_FILE")"
   [[ "$password" =~ ^[0-9a-f]{64}$ ]] || fail "invalid generated admin credentials"
-  compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U tfas_owner -d "$DB_NAME" \
-    -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;
-        INSERT INTO application_user(admin,blocked,email,password,first_name,last_name)
-        VALUES (TRUE,FALSE,'tfas-admin-$TOKEN@example.invalid',
-        crypt('$password',gen_salt('bf',10)),'TFAS','Administrator');" \
+  # Use psql stdin: never expose the generated administrator password as
+  # an argument to docker/psql in the host process list.
+  printf '%s\n' "CREATE EXTENSION IF NOT EXISTS pgcrypto;
+      INSERT INTO application_user(admin,blocked,email,password,first_name,last_name)
+      VALUES (TRUE,FALSE,'tfas-admin-$TOKEN@example.invalid',
+      crypt('$password',gen_salt('bf',10)),'TFAS','Administrator');" |
+    compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U tfas_owner -d "$DB_NAME" \
     >/dev/null 2>&1 || fail "cannot provision disposable administrator"
+}
+
+write_manifest() {
+  printf '{"schema_version":1,"kind":"disposable","run_id":"%s","project":"%s","frontend_url":"%s","backend_url":"%s"}\n' \
+    "$RUN_ID" "$RUN_ID" "$FRONT_URL" "$BACK_URL" >"$MANIFEST_FILE"
+  chmod 600 -- "$MANIFEST_FILE"
+}
+
+verify_manifest() {
+  [[ -f "$MANIFEST_FILE" && ! -L "$MANIFEST_FILE" ]] ||
+    fail "disposable run manifest missing"
+  grep -Fq "\"run_id\":\"$RUN_ID\"" "$MANIFEST_FILE" ||
+    fail "run manifest identity mismatch"
+  grep -Fq "\"frontend_url\":\"$FRONT_URL\"" "$MANIFEST_FILE" ||
+    fail "run manifest frontend mismatch"
+  grep -Fq "\"backend_url\":\"$BACK_URL\"" "$MANIFEST_FILE" ||
+    fail "run manifest backend mismatch"
 }
 
 make_start() {
@@ -199,6 +220,7 @@ make_start() {
   check_bindings
   wait_for_app
   bootstrap_marker_and_administrator
+  write_manifest
   printf 'READY %s\nFrontend: %s\nBackend: %s\n' "$RUN_ID" "$FRONT_URL" "$BACK_URL"
   printf 'Credentials remain in protected local state; never commit them.\n'
 }
@@ -209,11 +231,12 @@ status_run() {
   verify_resources full
   verify_marker
   check_bindings
+  verify_manifest
   printf 'READY %s\nFrontend: %s\nBackend: %s\n' "$RUN_ID" "$FRONT_URL" "$BACK_URL"
 }
 
 clear_state() {
-  rm -f -- "$ENV_FILE" "$OWNER_FILE"
+  rm -f -- "$ENV_FILE" "$OWNER_FILE" "$MANIFEST_FILE"
   rmdir -- "$RUN_DIR" || fail "run state includes unexpected files; inspect manually"
 }
 
@@ -224,6 +247,8 @@ stop_run() {
   if [[ "$mode" == "stop" ]]; then
     verify_resources full
     verify_marker
+    check_bindings
+    verify_manifest
   else
     verify_resources partial
   fi
