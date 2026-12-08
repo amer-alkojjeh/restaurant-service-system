@@ -39,7 +39,7 @@ public class SimpleDishService implements DishService {
         if (dish.isPresent()) {
             return dish.get();
         } else {
-            throw new NotFoundException(String.format("Could not find dish with id={}", id));
+            throw new NotFoundException(String.format("Could not find dish with id=%s", id));
         }
     }
 
@@ -59,7 +59,7 @@ public class SimpleDishService implements DishService {
         if (foundDish.isPresent()) {
             return dishRepository.save(dish);
         } else {
-            throw new NotFoundException(String.format("Could not find dish with id={}", dish.getId()));
+            throw new NotFoundException(String.format("Could not find dish with id=%s", dish.getId()));
         }
     }
 
