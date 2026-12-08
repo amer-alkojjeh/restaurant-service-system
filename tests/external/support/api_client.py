@@ -46,9 +46,7 @@ class ApiClient:
         if not 0 < timeout <= 120:
             raise ValueError("API timeout must be a positive, bounded number")
         self.timeout = timeout
-        self._opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), _NoRedirect()
-        )
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
     def request(
         self,
@@ -70,7 +68,10 @@ class ApiClient:
             raise ValueError("Unsupported API HTTP method")
 
         supplied_headers = dict(headers or {})
-        if any(name.lower() in {"host", "authorization", "proxy-authorization"} for name in supplied_headers):
+        if any(
+            name.lower() in {"host", "authorization", "proxy-authorization"}
+            for name in supplied_headers
+        ):
             raise ValueError("Use the explicit token parameter for authorization")
         if token is not None:
             supplied_headers["Authorization"] = "Bearer " + token
