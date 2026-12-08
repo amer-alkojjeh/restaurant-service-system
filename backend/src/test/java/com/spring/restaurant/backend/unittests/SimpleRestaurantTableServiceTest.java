@@ -1,6 +1,7 @@
 package com.spring.restaurant.backend.unittests;
 
 import com.spring.restaurant.backend.entity.RestaurantTable;
+import com.spring.restaurant.backend.entity.Point;
 import com.spring.restaurant.backend.repository.RestaurantTableRepository;
 import com.spring.restaurant.backend.service.impl.SimpleRestaurantTableService;
 import com.spring.restaurant.backend.validation.Validator;
@@ -16,6 +17,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import com.spring.restaurant.backend.exception.DependentDataException;
 import static org.mockito.Mockito.*;
 import java.util.Collections;
@@ -121,4 +124,51 @@ class SimpleRestaurantTableServiceTest {
         verify(restaurantTableRepository, never()).save(any(RestaurantTable.class));
         assertEquals(true, existing.getActive());
     }
+    @Test
+    void addWithExistingCoordinateIdPersistsAnIndependentPoint() {
+        RestaurantTable input = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(101L).withSeatCount(2).withActive(true).build();
+        Point coordinates = new Point(12.5, 24.5);
+        coordinates.setId(99L);
+        input.setCenterCoordinates(coordinates);
+        when(restaurantTableRepository.save(any(RestaurantTable.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RestaurantTable saved = restaurantTableService.add(input);
+
+        assertNull(saved.getCenterCoordinates().getId());
+        assertNotSame(coordinates, saved.getCenterCoordinates());
+        assertEquals(12.5, saved.getCenterCoordinates().getX());
+        assertEquals(24.5, saved.getCenterCoordinates().getY());
+        assertEquals(99L, coordinates.getId());
+    }
+
+    @Test
+    void coordinatePatchDoesNotReuseCallerSuppliedPointId() {
+        RestaurantTable stored = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withId(7L).withTableNum(101L).withSeatCount(2).withActive(true).build();
+        Point original = new Point(1.0, 2.0);
+        original.setId(50L);
+        stored.setCenterCoordinates(original);
+        RestaurantTable patch = new RestaurantTable();
+        patch.setId(7L);
+        Point incoming = new Point(3.0, 4.0);
+        incoming.setId(50L);
+        patch.setCenterCoordinates(incoming);
+        when(restaurantTableRepository.findAllByIdInForUpdate(Collections.singletonList(7L)))
+            .thenReturn(List.of(stored));
+        when(restaurantTableRepository.save(any(RestaurantTable.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        restaurantTableService.setCoordinates(patch);
+
+        assertNotSame(original, stored.getCenterCoordinates());
+        assertNull(stored.getCenterCoordinates().getId());
+        assertEquals(3.0, stored.getCenterCoordinates().getX());
+        assertEquals(4.0, stored.getCenterCoordinates().getY());
+        assertEquals(50L, original.getId());
+        assertEquals(1.0, original.getX());
+        assertEquals(2.0, original.getY());
+    }
+
 }
