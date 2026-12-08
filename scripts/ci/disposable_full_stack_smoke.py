@@ -89,6 +89,27 @@ def http(
     return result
 
 
+def observe_http_status(
+    method: str, path: str, token: str,
+    body: dict | None = None, base_url: str = BASE_URL
+) -> int:
+    headers = {"Authorization": "Bearer " + token}
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        base_url + path, data=data, method=method, headers=headers
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            response.read()
+            return response.status
+    except urllib.error.HTTPError as error:
+        error.read()
+        return error.code
+
+
 def json_response(raw: bytes) -> dict | list:
     return json.loads(raw.decode("utf-8"))
 
@@ -186,12 +207,25 @@ def main() -> None:
     http("GET", "/api/v1/messages", 200, token=waiter)
     print("PASS waiter authentication and permitted read route")
     http("GET", "/api/v1/users", 200, token=admin)
-    http("GET", "/api/v1/users", 403, token=waiter)
+    role_status_issues = []
+    for path, method, body in (
+        ("/api/v1/users", "GET", None),
+        ("/api/v1/tables", "POST",
+         {"tableNum": 7791001, "seatCount": 4, "active": True}),
+    ):
+        proxied = observe_http_status(method, path, waiter, body=body)
+        direct = observe_http_status(
+            method, path, waiter, body=body,
+            base_url="http://127.0.0.1:8080"
+        )
+        print(f"ROLE CHECK {method} {path}: proxied={proxied}, direct={direct}")
+        if proxied != 403 or direct != 403:
+            role_status_issues.append(
+                f"{method} {path}: proxied {proxied}, direct {direct} (expected 403)"
+            )
     http("POST", "/api/v1/tables", 401,
          body={"tableNum": 7791001, "seatCount": 4, "active": True})
-    http("POST", "/api/v1/tables", 403, token=waiter,
-         body={"tableNum": 7791001, "seatCount": 4, "active": True})
-    print("PASS login, invalid credentials, anonymous/admin/waiter permissions")
+    print("PASS authenticated and anonymous boundaries; role status audited")
 
     dish = json_response(http(
         "POST", "/api/v1/dishes", 201, token=admin,
@@ -289,6 +323,9 @@ def main() -> None:
     print("PASS blocked-user JWT revocation")
 
     validate_read_only_restore(reservation_id, dish_id, invoice, 2)
+    if role_status_issues:
+        raise AssertionError("Authenticated role denial semantics: " +
+                             "; ".join(role_status_issues))
     print("PASS disposable full-stack staging-readiness smoke")
 
 
