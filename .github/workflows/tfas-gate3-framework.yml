@@ -1,0 +1,93 @@
+name: TFAS Gate 3 Python framework quality
+
+on:
+  push:
+    branches:
+      - deployment/production-readiness
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tfas-gate3-framework-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  framework-linux:
+    name: Python 3.12 framework contract and quality - Linux
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install only hash-locked test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r requirements/external-test.lock
+      - name: Run Docker-free framework and architecture self-tests
+        run: |
+          mkdir -p test-results
+          python -m pytest tests/framework -v --junitxml=test-results/framework-linux.xml
+      - name: Lint scoped new external framework code
+        run: |
+          ruff check tests/external/support tests/external/conftest.py \
+            tests/framework/test_api_client.py tests/framework/test_run_configuration.py \
+            tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
+      - name: Check formatting of new Python framework
+        run: |
+          ruff format --check tests/external/support tests/external/conftest.py \
+            tests/framework/test_api_client.py tests/framework/test_run_configuration.py \
+            tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
+      - name: Type-check shared support code
+        run: python -m mypy tests/external/support
+      - name: Publish framework JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfas-framework-linux
+          path: test-results/framework-linux.xml
+          if-no-files-found: ignore
+
+  framework-windows:
+    name: Python 3.12 framework contract and quality - Windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install only hash-locked test dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements/external-test.lock
+      - name: Run Docker-free framework and architecture self-tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force test-results | Out-Null
+          python -m pytest tests/framework -v --junitxml=test-results/framework-windows.xml
+      - name: Lint scoped new external framework code
+        shell: pwsh
+        run: |
+          ruff check tests/external/support tests/external/conftest.py tests/framework/test_api_client.py tests/framework/test_run_configuration.py tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
+      - name: Check formatting of new Python framework
+        shell: pwsh
+        run: |
+          ruff format --check tests/external/support tests/external/conftest.py tests/framework/test_api_client.py tests/framework/test_run_configuration.py tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
+      - name: Type-check shared support code
+        shell: pwsh
+        run: python -m mypy tests/external/support
+      - name: Publish framework JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfas-framework-windows
+          path: test-results/framework-windows.xml
+          if-no-files-found: ignore
