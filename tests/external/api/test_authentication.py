@@ -55,8 +55,6 @@ def test_admin_and_waiter_login(
     assert compact_jwt(waiter.token).count(".") == 2
 
 
-def test_login_token_subjects(
-    admin_token: str, tfas_run: TestRunConfig, waiter: Waiter
-) -> None:
+def test_login_token_subjects(admin_token: str, tfas_run: TestRunConfig, waiter: Waiter) -> None:
     assert jwt_subject(admin_token) == tfas_run.admin_email
     assert jwt_subject(waiter.token) == waiter.email

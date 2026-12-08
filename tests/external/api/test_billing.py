@@ -40,9 +40,7 @@ def test_idempotency_payload_conflict(
     )
 
 
-def test_invoice_pdf_and_total(
-    api_client: ApiClient, waiter: Waiter, checkout: Checkout
-) -> None:
+def test_invoice_pdf_and_total(api_client: ApiClient, waiter: Waiter, checkout: Checkout) -> None:
     bill = json_object(
         api_client.get(
             f"/api/v1/bills/{checkout.invoice}",
@@ -60,7 +58,5 @@ def test_invoice_pdf_and_total(
 def test_invoice_list_uniqueness(
     api_client: ApiClient, admin_token: str, checkout: Checkout
 ) -> None:
-    invoices = json_records(
-        api_client.get("/api/v1/bills", token=admin_token, expected_status=200)
-    )
+    invoices = json_records(api_client.get("/api/v1/bills", token=admin_token, expected_status=200))
     assert sum(str(item.get("invoiceId")) == checkout.invoice for item in invoices) == 1

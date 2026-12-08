@@ -16,9 +16,7 @@ def test_multitable_reservation(booking: Booking) -> None:
     assert len(booking.response["restaurantTables"]) == 2
 
 
-def test_reservation_collision(
-    api_client: ApiClient, waiter: Waiter, booking: Booking
-) -> None:
+def test_reservation_collision(api_client: ApiClient, waiter: Waiter, booking: Booking) -> None:
     api_client.request(
         "POST",
         "/api/v1/reservations",
