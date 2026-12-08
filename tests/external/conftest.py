@@ -69,9 +69,7 @@ def admin_token(api_client: ApiClient, tfas_run: TestRunConfig) -> str:
 
 
 @pytest.fixture
-def waiter(
-    api_client: ApiClient, admin_token: str, synthetic_data: SyntheticDataFactory
-) -> Waiter:
+def waiter(api_client: ApiClient, admin_token: str, synthetic_data: SyntheticDataFactory) -> Waiter:
     return register_waiter(api_client, admin_token, synthetic_data)
 
 

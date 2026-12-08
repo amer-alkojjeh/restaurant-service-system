@@ -95,9 +95,7 @@ def authenticate(client: ApiClient, email: str, password: str) -> str:
     return compact_jwt(result.text())
 
 
-def register_waiter(
-    client: ApiClient, administrator: str, factory: SyntheticDataFactory
-) -> Waiter:
+def register_waiter(client: ApiClient, administrator: str, factory: SyntheticDataFactory) -> Waiter:
     email = factory.email("waiter")
     password = secrets.token_urlsafe(24)
     client.request(
@@ -115,9 +113,7 @@ def register_waiter(
         },
         expected_status=201,
     )
-    records = json_records(
-        client.get("/api/v1/users", token=administrator, expected_status=200)
-    )
+    records = json_records(client.get("/api/v1/users", token=administrator, expected_status=200))
     matches = [item for item in records if item.get("email") == email]
     if len(matches) != 1:
         raise AssertionError("Registered waiter identity is missing or ambiguous")
@@ -212,9 +208,7 @@ def create_checkout(
 ) -> Checkout:
     invoice_key = str(uuid.uuid4())
     request: dict[str, Any] = {
-        "paidAt": dt.datetime.now(_VIENNA)
-        .replace(tzinfo=None)
-        .isoformat(timespec="seconds"),
+        "paidAt": dt.datetime.now(_VIENNA).replace(tzinfo=None).isoformat(timespec="seconds"),
         "dishes": [{"id": record_id(dish)}, {"id": record_id(dish)}],
         "servedTables": str(booking.tables[0]["tableNum"]),
         "reservationStartedAt": booking.request["startDateTime"],
