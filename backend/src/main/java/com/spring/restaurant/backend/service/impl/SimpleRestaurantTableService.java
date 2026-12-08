@@ -54,6 +54,8 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     @Override
     public RestaurantTable add(RestaurantTable restaurantTable) {
         LOGGER.debug("Save table");
+        // The POST route always inserts a new table, regardless of an ID supplied by the caller.
+        restaurantTable.setId(null);
         return restaurantTableRepository.save(restaurantTable);
     }
 
