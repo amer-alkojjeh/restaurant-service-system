@@ -215,4 +215,26 @@ public class SecurityTest implements TestData {
             result.getResponse().getHeader("Access-Control-Allow-Origin"));
     }
 
+    @Test
+    public void actualWaiterLoginCanReadMessagesButCannotReadAdminUsers() throws Exception {
+        MvcResult login = mockMvc.perform(post(AUTHENTICATION_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                java.util.Map.of("email", DEFAULT_USER, "password", "integration-test-only"))))
+            .andReturn();
+        assertEquals(HttpStatus.OK.value(), login.getResponse().getStatus());
+        String token = securityProperties.getAuthTokenPrefix() +
+            login.getResponse().getContentAsString().trim();
+
+        MvcResult allowed = mockMvc.perform(get(MESSAGE_BASE_URI)
+            .header(securityProperties.getAuthHeader(), token))
+            .andReturn();
+        assertEquals(HttpStatus.OK.value(), allowed.getResponse().getStatus());
+
+        MvcResult denied = mockMvc.perform(get(USER_BASE_URI)
+            .header(securityProperties.getAuthHeader(), token))
+            .andReturn();
+        assertEquals(HttpStatus.FORBIDDEN.value(), denied.getResponse().getStatus());
+    }
+
 }
