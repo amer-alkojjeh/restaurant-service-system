@@ -154,6 +154,14 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         if self.log.exists():
             self.assertNotIn(" down ", " " + self.log.read_text(encoding="utf-8") + " ")
 
+    def test_powershell_controller_does_not_shadow_native_docker(self):
+        # PowerShell function names are case-insensitive; a helper named Docker
+        # recursively captures calls intended for the docker executable.
+        ps = (ROOT / "scripts" / "test-e2e.ps1").read_text(encoding="utf-8")
+        self.assertNotRegex(ps, r"(?im)^\s*function\s+docker\s*[\(\{]")
+        self.assertIn("function InvokeDockerCli(", ps)
+        self.assertIn("& docker @Parts", ps)
+
     def test_bad_run_id_refused_before_docker(self):
         result = self.run_lifecycle(run_id="../../restaurant_db")
         self.asserts_no_cleanup(result)
