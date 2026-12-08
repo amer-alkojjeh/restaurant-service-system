@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 from selenium.webdriver.remote.webdriver import WebDriver
-
 from tests.external.support.browser_pages import BillingPage, NavigationBar, UsersPage
 from tests.external.support.business_fixtures import Checkout
 from tests.external.support.config import TestRunConfig

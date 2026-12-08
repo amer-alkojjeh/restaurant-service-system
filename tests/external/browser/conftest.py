@@ -6,7 +6,6 @@ from collections.abc import Iterator
 
 import pytest
 from selenium.webdriver.remote.webdriver import WebDriver
-
 from tests.external.support.browser_factory import create_browser
 from tests.external.support.browser_pages import LoginPage
 from tests.external.support.business_fixtures import Waiter
