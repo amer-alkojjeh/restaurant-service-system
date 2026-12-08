@@ -72,7 +72,8 @@ def capture_login_failure(driver: WebDriver) -> str:
         summary = []
 
     try:
-        logs = driver.get_log("browser")
+        log_reader = getattr(driver, "get_log", None)
+        logs = log_reader("browser") if callable(log_reader) else []
         severe_kinds = [
             _error_classification(str(item.get("message", "")))
             for item in logs

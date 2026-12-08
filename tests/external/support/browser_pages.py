@@ -48,6 +48,8 @@ class LoginPage(BasePage):
                 else None
             )
         )
+        if email_input is None:
+            raise AssertionError("Login form email field is unavailable")
         email_input.send_keys(email)
         self.driver.find_element(By.ID, "password").send_keys(password)
         self.driver.find_element(By.CSS_SELECTOR, "button.btn-success").click()
@@ -144,6 +146,8 @@ class CheckoutModal(BasePage):
 
     def select_one(self, dish_name: str) -> None:
         row = self.wait.until(lambda d: self._find_dish_row(dish_name))
+        if row is None:
+            raise AssertionError("Checkout modal did not expose the requested dish")
         row.find_element(By.CSS_SELECTOR, "button.btn-success").click()
         self.wait.until(
             lambda d: (
