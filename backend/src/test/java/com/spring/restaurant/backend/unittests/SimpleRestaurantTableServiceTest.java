@@ -171,4 +171,47 @@ class SimpleRestaurantTableServiceTest {
         assertEquals(2.0, original.getY());
     }
 
+    @Test
+    void cloneLocksNumberAllocationBeforeLookingForFreeNumbers() {
+        RestaurantTable source = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withId(7L).withTableNum(41L).withSeatCount(4).withActive(true).build();
+        Point coordinates = new Point(2.5, 3.5);
+        coordinates.setId(99L);
+        source.setCenterCoordinates(coordinates);
+        when(restaurantTableRepository.findById(7L)).thenReturn(Optional.of(source));
+        when(restaurantTableRepository.findNumberOfTablesWithTableNum(42L)).thenReturn(1L);
+        when(restaurantTableRepository.findNumberOfTablesWithTableNum(43L)).thenReturn(0L);
+        when(restaurantTableRepository.save(any(RestaurantTable.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RestaurantTable clone = restaurantTableService.clone(7L);
+
+        assertNull(clone.getId());
+        assertEquals(43L, clone.getTableNum());
+        assertNotSame(coordinates, clone.getCenterCoordinates());
+        assertNull(clone.getCenterCoordinates().getId());
+        assertEquals(2.5, clone.getCenterCoordinates().getX());
+        assertEquals(3.5, clone.getCenterCoordinates().getY());
+
+        org.mockito.InOrder ordered = inOrder(restaurantTableRepository);
+        ordered.verify(restaurantTableRepository).lockTableNumberAllocation();
+        ordered.verify(restaurantTableRepository).findById(7L);
+        ordered.verify(restaurantTableRepository).findNumberOfTablesWithTableNum(42L);
+        ordered.verify(restaurantTableRepository).findNumberOfTablesWithTableNum(43L);
+        ordered.verify(restaurantTableRepository).save(clone);
+    }
+
+    @Test
+    void cloneAtMaximumTableNumberRejectsInsteadOfOverflowing() {
+        RestaurantTable source = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withId(9L).withTableNum(Long.MAX_VALUE).withSeatCount(4)
+            .withActive(true).build();
+        when(restaurantTableRepository.findById(9L)).thenReturn(Optional.of(source));
+
+        assertThrows(DependentDataException.class, () -> restaurantTableService.clone(9L));
+        verify(restaurantTableRepository).lockTableNumberAllocation();
+        verify(restaurantTableRepository, never()).findNumberOfTablesWithTableNum(anyLong());
+        verify(restaurantTableRepository, never()).save(any(RestaurantTable.class));
+    }
+
 }
