@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -140,4 +141,45 @@ class RestErrorMappingTest implements TestData {
         assertEquals(404, result.getResponse().getStatus());
         assertTrue(result.getResponse().getContentAsString().contains("9890999"));
     }
+    @Test
+    void updatingTableWithoutIdReturnsBadRequest() throws Exception {
+        MvcResult result = jsonPut("/api/v1/tables", tableBody(9890401L, 3));
+        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(0L, tableRepository.count());
+    }
+
+    @Test
+    void changingTableStatusWithoutIdReturnsBadRequest() throws Exception {
+        MvcResult result = send(patch("/api/v1/tables")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("active", true))));
+        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(0L, tableRepository.count());
+    }
+
+    @Test
+    void changingTableCoordinatesWithoutIdReturnsBadRequest() throws Exception {
+        MvcResult result = send(patch("/api/v1/tables/coordinates")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                Map.of("centerCoordinates", Map.of("x", 1.0, "y", 2.0)))));
+        assertEquals(400, result.getResponse().getStatus());
+        assertEquals(0L, tableRepository.count());
+    }
+
+    @Test
+    void updatingFloorLayoutWithoutIdReturnsBadRequest() throws Exception {
+        MvcResult result = send(patch("/api/v1/layout")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("serializedLayout", "updated"))));
+        assertEquals(400, result.getResponse().getStatus());
+    }
+
+    @Test
+    void updatingReservationWithoutIdReturnsBadRequest() throws Exception {
+        MvcResult result = jsonPut("/api/v1/reservations",
+            Map.of("guestName", "Missing reservation ID"));
+        assertEquals(400, result.getResponse().getStatus());
+    }
+
 }
