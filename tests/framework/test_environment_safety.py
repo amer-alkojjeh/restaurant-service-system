@@ -21,10 +21,10 @@ TOKEN = RUN.removeprefix("tfas-")
 FAKE_DOCKER = r'''#!/usr/bin/env python3
 import os, pathlib, sys
 args = sys.argv[1:]
-mode = os.environ.get("TFAS_FAKE_MODE", "healthy")
-run = os.environ["TFAS_FAKE_RUN"]
-log = pathlib.Path(os.environ["TFAS_FAKE_LOG"])
-stopped = pathlib.Path(os.environ["TFAS_FAKE_STOPPED"])
+mode = os.environ.get("FAKE_TFAS_MODE", "healthy")
+run = os.environ["FAKE_TFAS_RUN"]
+log = pathlib.Path(os.environ["FAKE_TFAS_LOG"])
+stopped = pathlib.Path(os.environ["FAKE_TFAS_STOPPED"])
 with log.open("a", encoding="utf-8") as file:
     file.write(" ".join(args) + "\n")
 def done(value="", code=0):
@@ -129,10 +129,10 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
                 self.env.pop(key)
         self.env.update({
             "PATH": str(self.fake_dir) + os.pathsep + os.environ.get("PATH", ""),
-            "TFAS_FAKE_MODE": "healthy",
-            "TFAS_FAKE_RUN": RUN,
-            "TFAS_FAKE_LOG": str(self.log),
-            "TFAS_FAKE_STOPPED": str(self.stopped),
+            "FAKE_TFAS_MODE": "healthy",
+            "FAKE_TFAS_RUN": RUN,
+            "FAKE_TFAS_LOG": str(self.log),
+            "FAKE_TFAS_STOPPED": str(self.stopped),
         })
 
     def run_lifecycle(self, action="stop", run_id=RUN, **changes):
@@ -176,28 +176,28 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_nonlocal_docker_context_refused(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="remote"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="remote"))
 
     def test_explicit_docker_host_refused(self):
         self.asserts_no_cleanup(self.run_lifecycle(DOCKER_HOST="tcp://untrusted.invalid:2375"))
 
     def test_unowned_container_refused(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="bad-container"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="bad-container"))
 
     def test_unowned_database_volume_refused(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="bad-volume"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="bad-volume"))
 
     def test_unowned_network_refused(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="bad-network"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="bad-network"))
 
     def test_missing_db_identity_marker_refused_for_stop(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="missing-marker"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="missing-marker"))
 
     def test_wrong_db_identity_marker_refused_for_stop(self):
-        self.asserts_no_cleanup(self.run_lifecycle(TFAS_FAKE_MODE="wrong-marker"))
+        self.asserts_no_cleanup(self.run_lifecycle(FAKE_TFAS_MODE="wrong-marker"))
 
     def test_invalid_port_refused_in_status(self):
-        self.asserts_no_cleanup(self.run_lifecycle(action="status", TFAS_FAKE_MODE="bad-port"))
+        self.asserts_no_cleanup(self.run_lifecycle(action="status", FAKE_TFAS_MODE="bad-port"))
 
     def test_verified_stop_scopes_cleanup_to_run_id(self):
         response = self.run_lifecycle()
@@ -210,7 +210,7 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         self.assertFalse(self.run_dir.exists())
 
     def test_recovery_after_incomplete_bootstrap_is_scoped(self):
-        response = self.run_lifecycle(action="recover", TFAS_FAKE_MODE="missing-marker")
+        response = self.run_lifecycle(action="recover", FAKE_TFAS_MODE="missing-marker")
         self.assertEqual(response.returncode, 0, response.stderr)
         self.assertTrue(self.stopped.exists())
         self.assertFalse(self.run_dir.exists())
