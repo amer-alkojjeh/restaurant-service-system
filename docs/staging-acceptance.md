@@ -27,9 +27,17 @@ The smoke script:
   into a **separate database** and checks that users, dish, reservation,
   purchases and stored PDF have been preserved.
 
-These are API-level business-flow checks through the running Nginx/Java stack.
-They do **not** substitute for browser-based acceptance, performance/load
-testing, or verification of an independently provisioned cloud staging system.
+The same disposable CI run also drives headless Chrome with Selenium against
+Angular's production bundle. It logs in using the actual browser form, checks
+administrator-only navigation and the user list, opens billing, completes a
+checkout through the Angular modal, verifies the new invoice appears, confirms
+logout and protected-route redirection, and checks waiter navigation and the
+billing view. This uses fresh CI accounts and does not inject a browser token.
+
+These are API-level business-flow and automated browser acceptance checks through
+the running Nginx/Java stack. They do **not** substitute for manual browser
+acceptance, performance/load testing, or verification of an independently
+provisioned cloud staging system.
 The restore test covers CI-generated data and is **not** evidence that a
 backup from the actual deployed database can be restored.
 
