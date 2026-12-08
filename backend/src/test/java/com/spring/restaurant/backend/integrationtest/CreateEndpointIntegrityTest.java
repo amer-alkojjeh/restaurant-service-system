@@ -8,9 +8,11 @@ import com.spring.restaurant.backend.entity.Category;
 import com.spring.restaurant.backend.entity.Dish;
 import com.spring.restaurant.backend.entity.FloorLayout;
 import com.spring.restaurant.backend.entity.RestaurantTable;
+import com.spring.restaurant.backend.entity.Reservation;
 import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.repository.FloorLayoutRepository;
 import com.spring.restaurant.backend.repository.RestaurantTableRepository;
+import com.spring.restaurant.backend.repository.ReservationRepository;
 import com.spring.restaurant.backend.security.JwtTokenizer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +24,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -40,6 +47,7 @@ class CreateEndpointIntegrityTest implements TestData {
     @Autowired private DishRepository dishRepository;
     @Autowired private RestaurantTableRepository tableRepository;
     @Autowired private FloorLayoutRepository layoutRepository;
+    @Autowired private ReservationRepository reservationRepository;
 
     @BeforeEach
     void beforeEach() {
@@ -52,6 +60,7 @@ class CreateEndpointIntegrityTest implements TestData {
     }
 
     private void clearFixtures() {
+        reservationRepository.deleteAll();
         layoutRepository.deleteAll();
         tableRepository.deleteAll();
         dishRepository.deleteAll();
@@ -113,6 +122,49 @@ class CreateEndpointIntegrityTest implements TestData {
         assertEquals(2, preserved.getSeatCount());
         assertTrue(preserved.getActive());
         assertEquals(2L, tableRepository.count());
+    }
+
+
+    @Test
+    void reservationCreationWithExistingRowIdMustNotOverwriteBooking() throws Exception {
+        RestaurantTable originalTable = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(99121L).withSeatCount(4).withActive(true).build();
+        RestaurantTable alternativeTable = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(99122L).withSeatCount(4).withActive(true).build();
+        originalTable = tableRepository.saveAndFlush(originalTable);
+        alternativeTable = tableRepository.saveAndFlush(alternativeTable);
+
+        Reservation original = Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Original booking").withNumberOfGuests(2)
+            .withStartDateTime(LocalDateTime.of(2099, 5, 1, 12, 0))
+            .withEndDateTime(LocalDateTime.of(2099, 5, 1, 14, 0))
+            .withTables(Set.of(originalTable)).build();
+        original = reservationRepository.saveAndFlush(original);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+            "id", original.getId(),
+            "guestName", "New booking",
+            "numberOfGuests", 3,
+            "startDateTime", "2099-05-02T12:00:00",
+            "endDateTime", "2099-05-02T14:00:00",
+            "restaurantTables", List.of(Map.of("id", alternativeTable.getId()))
+        ));
+
+        MvcResult response = mockMvc.perform(post("/api/v1/reservations")
+                .header(securityProperties.getAuthHeader(),
+                    jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andReturn();
+        assertEquals(201, response.getResponse().getStatus());
+
+        JsonNode created = objectMapper.readTree(response.getResponse().getContentAsString());
+        assertNotEquals(original.getId(), created.get("id").asLong());
+        Reservation preserved = reservationRepository.findById(original.getId()).orElseThrow();
+        assertEquals("Original booking", preserved.getGuestName());
+        assertEquals(LocalDateTime.of(2099, 5, 1, 12, 0), preserved.getStartDateTime());
+        assertTrue(preserved.getRestaurantTables().stream()
+            .anyMatch(table -> table.getId().equals(originalTable.getId())));
+        assertEquals(2L, reservationRepository.count());
     }
 
     @Test
