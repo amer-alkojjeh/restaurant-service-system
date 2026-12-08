@@ -7,3 +7,14 @@
 .env
 .env.*
 !.env.example
+
+# TFAS-001 disposable local testing state; includes per-run credentials and markers
+/.test-runs/
+
+# Python framework/test artifacts
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+test-results/
