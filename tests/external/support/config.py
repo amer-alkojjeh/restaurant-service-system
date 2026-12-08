@@ -52,7 +52,9 @@ class TestRunConfig:
 
 def _require_plain_file(path: Path) -> None:
     if path.is_symlink() or not path.is_file():
-        raise DisposableConfigurationError("Required disposable configuration file is missing or unsafe")
+        raise DisposableConfigurationError(
+            "Required disposable configuration file is missing or unsafe"
+        )
 
 
 def _loopback_url(value: object) -> str:
@@ -186,7 +188,9 @@ def verify_live_run(config: TestRunConfig, *, timeout: float = 60.0) -> None:
             command, check=False, capture_output=True, text=True, timeout=timeout
         )
     except (OSError, subprocess.TimeoutExpired):
-        raise DisposableConfigurationError("Disposable runtime verification could not execute") from None
+        raise DisposableConfigurationError(
+            "Disposable runtime verification could not execute"
+        ) from None
     if outcome.returncode:
         # Never echo controller diagnostics: environment variables or tokens may
         # appear in unexpected CLI errors.
