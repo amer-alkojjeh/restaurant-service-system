@@ -28,6 +28,13 @@ jobs:
           python-version: '3.12'
       - name: Validate Bash parser
         run: bash -n scripts/test-e2e.sh
+      - name: Validate isolated Compose configuration without creating resources
+        env:
+          TFAS_RUN_ID: tfas-0123456789abcdef
+          TFAS_DB_NAME: tfas_0123456789abcdef
+          TFAS_DB_PASSWORD: synthetic-test-only
+          TFAS_JWT_SECRET: synthetic-test-secret-with-more-than-32-bytes
+        run: docker compose --project-name tfas-0123456789abcdef --file infra/testing/compose.e2e.yml config --quiet
       - name: Exercise fake-Docker safety matrix
         run: python -m unittest discover -s tests/framework -p test_environment_safety.py -v
 
@@ -44,3 +51,49 @@ jobs:
       - name: Exercise fake-Docker safety matrix
         shell: pwsh
         run: python -m unittest discover -s tests/framework -p test_environment_safety.py -v
+
+  runtime-linux:
+    name: Disposable Ubuntu runtime integration
+    needs: safety-linux
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Verify startup, ownership, readiness and scoped teardown
+        shell: bash
+        run: |
+          set -euo pipefail
+          before_volumes="$(docker volume ls -q | sort)"
+          before_networks="$(docker network ls -q | sort)"
+          before_containers="$(docker ps -aq | sort)"
+          start_log="$(mktemp)"
+          run_id=""
+          cleanup() {
+            if [[ -n "$run_id" && -d ".test-runs/$run_id" ]]; then
+              echo "Attempting only identity-verified partial-run recovery"
+              bash scripts/test-e2e.sh recover "$run_id" || true
+            fi
+            rm -f "$start_log"
+          }
+          trap cleanup EXIT
+          set +e
+          bash scripts/test-e2e.sh start >"$start_log" 2>&1
+          start_result=$?
+          set -e
+          cat "$start_log"
+          run_id="$(sed -n 's/^Run ID: //p' "$start_log" | head -n 1)"
+          [[ "$start_result" -eq 0 ]] || exit "$start_result"
+          [[ "$run_id" =~ ^tfas-[0-9a-f]{16}$ ]] || exit 1
+          bash scripts/test-e2e.sh status "$run_id"
+          # The verified stop must remove only resources created during this job.
+          bash scripts/test-e2e.sh stop "$run_id"
+          run_id=""
+          [[ "$before_volumes" == "$(docker volume ls -q | sort)" ]] ||
+            { echo "Unexpected volume changes after cleanup"; exit 1; }
+          [[ "$before_networks" == "$(docker network ls -q | sort)" ]] ||
+            { echo "Unexpected network changes after cleanup"; exit 1; }
+          [[ "$before_containers" == "$(docker ps -aq | sort)" ]] ||
+            { echo "Unexpected container changes after cleanup"; exit 1; }
+          echo "PASS: disposable stack started, verified and removed without residual resources"
