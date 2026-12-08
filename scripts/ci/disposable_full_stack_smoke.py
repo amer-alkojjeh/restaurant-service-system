@@ -316,6 +316,12 @@ def main() -> None:
         raise AssertionError("Expected exactly one invoice for the idempotent checkout.")
     print("PASS checkout, idempotent retries, mismatch 409, stored invoice and PDF")
 
+    # Exercise the actual Angular login, navigation and checkout in Chrome.
+    # This runs only after successful API setup and before blocking the waiter.
+    from disposable_browser_smoke import browser_acceptance
+    browser_acceptance(BASE_URL, ADMIN_EMAIL, admin_password,
+                       WAITER_EMAIL, waiter_password, invoice)
+
     # A JWT issued before a waiter is blocked must become unusable immediately.
     sql(f"UPDATE application_user SET blocked=TRUE WHERE email='{WAITER_EMAIL}';")
     http("GET", "/api/v1/messages", 401, token=waiter)
