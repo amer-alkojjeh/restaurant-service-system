@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
 
@@ -75,6 +76,9 @@ public class RestaurantTableEndpoint {
     @PutMapping
     @Operation(summary = "Update an existing table")
     public RestaurantTableDto update(@Valid @RequestBody RestaurantTableDto tableDto) {
+        if (tableDto.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for update.");
+        }
         return restaurantTableMapper.restaurantTableEntityToDto(restaurantTableService.update(restaurantTableMapper.restaurantTableDtoToEntity(tableDto)));
     }
 
@@ -89,6 +93,9 @@ public class RestaurantTableEndpoint {
     @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "update a tables active status")//TODO: change value maybe?
     public RestaurantTableDto setActive(@Valid @RequestBody RestaurantTableStatusDto partialUpdate) {
+        if (partialUpdate.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for status changes.");
+        }
         LOGGER.info("PATCH " + PATH);
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setActive(restaurantTableMapper.singleFieldRestaurantTableDtoToEntity(partialUpdate)));
@@ -97,6 +104,9 @@ public class RestaurantTableEndpoint {
     @PatchMapping(value = "/coordinates")
     @Operation(summary = "Get all waiters")
     public RestaurantTableDto setCoordinates(@Valid @RequestBody RestaurantTableCoordinatesDto partialUpdate) {
+        if (partialUpdate.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for coordinate changes.");
+        }
         LOGGER.info("PATCH " + PATH + "/coordinates");
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setCoordinates(restaurantTableMapper.restaurantTableCoordinatesDtoToEntity(partialUpdate)));
