@@ -7,6 +7,7 @@ import com.spring.restaurant.backend.config.properties.SecurityProperties;
 import com.spring.restaurant.backend.entity.Category;
 import com.spring.restaurant.backend.entity.Dish;
 import com.spring.restaurant.backend.entity.FloorLayout;
+import com.spring.restaurant.backend.entity.Point;
 import com.spring.restaurant.backend.entity.RestaurantTable;
 import com.spring.restaurant.backend.entity.Reservation;
 import com.spring.restaurant.backend.repository.DishRepository;
@@ -32,6 +33,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -124,6 +126,45 @@ class CreateEndpointIntegrityTest implements TestData {
         assertEquals(2L, tableRepository.count());
     }
 
+
+    @Test
+    void tableCreationWithExistingNestedCoordinateIdCreatesIndependentPoint() throws Exception {
+        RestaurantTable source = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(99131L).withSeatCount(2).withActive(true).build();
+        source.setCenterCoordinates(new Point(5.0, 6.0));
+        source = tableRepository.saveAndFlush(source);
+        Long sourceId = source.getId();
+        Long originalPointId = source.getCenterCoordinates().getId();
+        assertNotNull(originalPointId);
+
+        String body = objectMapper.writeValueAsString(Map.of(
+            "tableNum", 99132,
+            "seatCount", 4,
+            "active", true,
+            "centerCoordinates", Map.of(
+                "id", originalPointId,
+                "x", 20.0,
+                "y", 30.0
+            )
+        ));
+
+        MvcResult response = mockMvc.perform(post("/api/v1/tables")
+                .header(securityProperties.getAuthHeader(),
+                    jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andReturn();
+        assertEquals(200, response.getResponse().getStatus());
+
+        JsonNode created = objectMapper.readTree(response.getResponse().getContentAsString());
+        assertNotEquals(sourceId, created.get("id").asLong());
+        assertNotEquals(originalPointId, created.get("centerCoordinates").get("id").asLong());
+        RestaurantTable preserved = tableRepository.findById(sourceId).orElseThrow();
+        assertEquals(originalPointId, preserved.getCenterCoordinates().getId());
+        assertEquals(5.0, preserved.getCenterCoordinates().getX());
+        assertEquals(6.0, preserved.getCenterCoordinates().getY());
+        assertEquals(2L, tableRepository.count());
+    }
 
     @Test
     void reservationCreationWithExistingRowIdMustNotOverwriteBooking() throws Exception {
