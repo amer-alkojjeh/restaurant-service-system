@@ -86,6 +86,9 @@ public class SimpleReservationService implements ReservationService {
     public Reservation createReservation(Reservation reservation) {
         LOGGER.trace("createReservation(Reservation reservation)");
 
+        // POST must create a new booking, never merge over an existing reservation.
+        reservation.setId(null);
+
         Set<RestaurantTable> tablesWithFullInformation = getTablesWithFullInformation(reservation.getRestaurantTables());
         reservation.setRestaurantTables(tablesWithFullInformation);
 
