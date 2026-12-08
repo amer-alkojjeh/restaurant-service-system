@@ -162,8 +162,9 @@ class CreateEndpointIntegrityTest implements TestData {
         Reservation preserved = reservationRepository.findById(original.getId()).orElseThrow();
         assertEquals("Original booking", preserved.getGuestName());
         assertEquals(LocalDateTime.of(2099, 5, 1, 12, 0), preserved.getStartDateTime());
+        Long originalTableId = originalTable.getId();
         assertTrue(preserved.getRestaurantTables().stream()
-            .anyMatch(table -> table.getId().equals(originalTable.getId())));
+            .anyMatch(table -> table.getId().equals(originalTableId)));
         assertEquals(2L, reservationRepository.count());
     }
 
