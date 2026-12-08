@@ -13,7 +13,9 @@ from pathlib import Path
 
 BASELINE = "741efe03d689ac3ea01a03bba0e2c2e9cc8e8488"
 EXPECTED_OWNER = ("Amer Alkojjeh", "44032656+amer-alkojjeh@users.noreply.github.com")
-BANNED_MESSAGE = re.compile(r"(?i)(co-authored-by:.*(bot|openai|chatgpt|codex)|openai|chatgpt|\bgpt\b)")
+BANNED_MESSAGE = re.compile(
+    r"(?i)(co-authored-by:.*(bot|openai|chatgpt|codex)|openai|chatgpt|\bgpt\b)"
+)
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -26,7 +28,9 @@ def git(*args: str) -> str:
         timeout=40,
     )
     if result.returncode:
-        raise RuntimeError("Read-only Git audit failed; ensure the complete baseline history is fetched")
+        raise RuntimeError(
+            "Read-only Git audit failed; ensure the complete baseline history is fetched"
+        )
     return result.stdout.strip()
 
 
@@ -92,14 +96,18 @@ def main() -> int:
         print(f"Gate 8 read-only audit revision: {sha}")
         print(f"Files added/modified since application baseline: {len(modified)}")
         print(f"Reviewed new commits: {len(commit_rows)}")
-        print(f"Original backend/frontend and deployment/legacy workflow diff violations: {len(violations)}")
+        print(
+            f"Original backend/frontend and deployment/legacy workflow diff violations: {len(violations)}"
+        )
         if violations:
             for violation in violations:
                 print(f"AUDIT REFUSAL: {violation}")
             return 1
-        print("PASS Gate 8: only test/docs changes, owner metadata and protected legacy/deployment paths")
+        print(
+            "PASS Gate 8: only test/docs changes, owner metadata and protected legacy/deployment paths"
+        )
         return 0
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
         print("Gate 8 read-only Git audit could not complete")
         return 2
 

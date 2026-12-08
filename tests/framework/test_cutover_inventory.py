@@ -97,14 +97,14 @@ class CutoverInventoryContractTests(unittest.TestCase):
             ".github/workflows/production-readiness-ci.yml",
         ):
             self.assertTrue((ROOT / name).is_file())
-        old = (
-            ROOT / "scripts" / "ci" / "disposable_full_stack_smoke.py"
-        ).read_text(encoding="utf-8")
+        old = (ROOT / "scripts" / "ci" / "disposable_full_stack_smoke.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("GITHUB_ACTIONS", old)
         self.assertIn("CI_DISPOSABLE_STACK", old)
-        workflow = (
-            ROOT / ".github" / "workflows" / "production-readiness-ci.yml"
-        ).read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "production-readiness-ci.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("scripts/ci/disposable_full_stack_smoke.py", workflow)
         ledger = LEDGER.read_text(encoding="utf-8")
         self.assertIn("[ ] **Native Windows Docker Desktop**", ledger)
@@ -121,8 +121,11 @@ class CutoverInventoryContractTests(unittest.TestCase):
 
     def test_malformed_and_duplicate_records_fail_closed(self) -> None:
         with self.assertRaises(AssertionError):
-            extract_inventory("| API-01 | a | b | `test.py::test_a` | status |\n"
-                              "| API-01 | a | b | `test.py::test_b` | status |", is_ledger=True)
+            extract_inventory(
+                "| API-01 | a | b | `test.py::test_a` | status |\n"
+                "| API-01 | a | b | `test.py::test_b` | status |",
+                is_ledger=True,
+            )
         with self.assertRaises(AssertionError):
             extract_inventory("| REC-01 | a | b | missing |", is_ledger=True)
 

@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from selenium.common.exceptions import TimeoutException
-
 from tests.external.support.browser_pages import LoginPage
 
 
