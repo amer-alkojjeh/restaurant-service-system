@@ -5,6 +5,7 @@ import com.spring.restaurant.backend.exception.NotFoundException;
 import com.spring.restaurant.backend.exception.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -53,6 +54,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
+     * A database uniqueness or foreign-key constraint is a conflict, not an
+     * uncaught server failure. Never expose SQL, constraint names or values
+     * from the persistence exception in the HTTP response.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    protected ResponseEntity<Object> handleDataIntegrityViolation(
+        DataIntegrityViolationException ex, WebRequest request) {
+        LOGGER.warn("Request rejected: database integrity constraint");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("message", "The request conflicts with existing data.");
+        return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    /**
      * Override methods from ResponseEntityExceptionHandler to send a customized HTTP response for a know exception
      * from e.g. Spring
      */
@@ -68,9 +83,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             .stream()
             .map(err -> err.getField() + " " + err.getDefaultMessage())
             .collect(Collectors.toList());
-        body.put("Validation errors", errors);
+        body.put("message", "Validation failed.");
+        body.put("validationErrors", errors);
 
-        return new ResponseEntity<>(body.toString(), headers, status);
+        return new ResponseEntity<>(body, headers, status);
 
     }
 }
