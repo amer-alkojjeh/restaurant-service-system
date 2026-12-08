@@ -1,6 +1,6 @@
 # TFAS-001 — Disposable test stack (Gate 2)
 
-**Status:** Gate 2 implementation under verification. Do not equate these lifecycle tools with migrated pytest tests.
+**Status:** Gate 2 safety accepted; independent API, browser and recovery verification is implemented. WP-07 local/CI reproducibility is under verification. Native Windows Docker Desktop live acceptance remains open.
 
 **Owner:** deployment/production-readiness. References: [TFAS-001](../../docs/architecture/test-framework-architecture-specification.md), [ADR-005 and ADR-006](../../docs/architecture/test-framework-adrs.md), and [Issue #1](https://github.com/amer-alkojjeh/restaurant-service-system/issues/1).
 
@@ -29,9 +29,9 @@ This environment is completely separate from the existing repository-root docker
 9. **Bounded readiness:** require frontend root GET / to respond 200 and anonymous protected API GET /api/v1/users to respond 401 through Nginx.
 10. **Initial administrator only:** bootstrap provisions one synthetic administrator after test DB identity verification. Its password is sent to psql through standard input rather than a Docker command argument. Regular business data and waiter setup belong to later pytest API fixtures.
 
-## Proposed local lifecycle once Gate 2 verification is complete
+## Local lifecycle and developer test execution
 
-Prerequisites: local Docker Engine and Compose v2 with Linux containers. POSIX needs bash, curl and standard utilities. Native Windows needs Windows PowerShell and Docker Desktop in Linux container mode. The full Python/pytest suite is not yet available.
+Prerequisites: local Docker Engine and Compose v2 with Linux containers. POSIX needs bash, curl and standard utilities. Native Windows needs Windows PowerShell and Docker Desktop in Linux container mode. Use Python 3.12 and the appropriate hash-locked test dependencies. See [WP-07 developer verification](../../docs/architecture/test-framework-developer-verification.md) for identical pytest paths in CI and local CLI, visible Chrome debugging and repeatability acceptance.
 
 ### Linux/macOS shell
 
@@ -75,4 +75,13 @@ Equivalent native PowerShell safety checks run on Windows in the dedicated CI wo
 - [ ] Two concurrent disposable stacks use distinct identities, volumes and published ports.
 - [ ] Original four CI jobs still pass; root Compose and legacy CI smoke scripts stay unchanged.
 
-**Do not disable the current GITHUB_ACTIONS guard on the existing Python script as part of this gate.** That belongs to the later pytest cutover.
+**Do not disable the current GITHUB_ACTIONS guard on the legacy Python smoke.** Its retirement requires WP-08 parity and cutover authorization.
+
+## Current executable test wrappers
+
+With a verified run ID already created by the Gate 2 controller, run the common
+API/browser/recovery suite with `bash scripts/tfas-run.sh all <run-id> headless`
+or `.\\scripts\\tfas-run.ps1 all <run-id> -BrowserMode headless` on native
+Windows. Pass `headed` to select visible Chrome for local debugging. The
+full command forms, interpreter requirements and safety constraints are in the
+[WP-07 developer guide](../../docs/architecture/test-framework-developer-verification.md).

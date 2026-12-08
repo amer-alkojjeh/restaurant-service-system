@@ -1,0 +1,159 @@
+name: TFAS Gate 7 reproducible complete suite
+
+on:
+  push:
+    branches:
+      - deployment/production-readiness
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tfas-gate7-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli-contract-linux:
+    name: POSIX developer CLI and timezone contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install hash-locked external test requirements
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r requirements/external-test.lock
+      - name: Verify POSIX runner and Docker-free contracts
+        run: |
+          bash -n scripts/tfas-run.sh
+          python -m pytest tests/framework/test_local_workflow_contract.py \
+            tests/framework/test_timezone_compatibility.py -v
+
+  cli-contract-windows:
+    name: Windows PowerShell developer CLI and timezone contract
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install hash-locked Windows dependencies including tzdata
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements/external-test-windows.lock
+      - name: Verify PowerShell runner and Docker-free contracts
+        shell: pwsh
+        run: |
+          foreach ($script in @('scripts/tfas-run.ps1', 'scripts/test-recovery.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $script).Path, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if (@($errors).Count -ne 0) { throw "Invalid PowerShell source: $script" }
+          }
+          python -m pytest tests/framework/test_local_workflow_contract.py tests/framework/test_timezone_compatibility.py -v
+
+  three-independent-full-suite-runs:
+    name: All API, browser and recovery tests / fresh run ${{ matrix.trial }}
+    needs:
+      - cli-contract-linux
+      - cli-contract-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install identical hash-locked requirements
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r requirements/external-test.lock
+      - name: Exercise local CLI against a fresh verified disposable run
+        shell: bash
+        env:
+          TFAS_TRIAL: ${{ matrix.trial }}
+        run: |
+          set +x
+          set -euo pipefail
+          mkdir -p test-results
+          log="$(mktemp)"
+          run_id=""
+          cleanup() {
+            if [[ -n "$run_id" && -d ".test-runs/$run_id" ]]; then
+              echo "Checking owned disposable stack before cleanup"
+              if bash scripts/test-e2e.sh status "$run_id" >/dev/null 2>&1; then
+                bash scripts/test-e2e.sh stop "$run_id"
+              else
+                bash scripts/test-e2e.sh recover "$run_id"
+              fi
+            fi
+            rm -f "$log"
+          }
+          trap cleanup EXIT
+          set +e
+          bash scripts/test-e2e.sh start >"$log" 2>&1
+          startup_status=$?
+          set -e
+          run_id="$(sed -n 's/^Run ID: //p' "$log" | head -n 1)"
+          [[ "$run_id" =~ ^tfas-[0-9a-f]{16}$ ]] || {
+            echo "Disposable start did not yield a verified run ID"
+            exit 1
+          }
+          [[ "$startup_status" -eq 0 ]] || {
+            echo "Disposable stack startup failed; identity-scoped recovery follows"
+            exit "$startup_status"
+          }
+          bash scripts/test-e2e.sh status "$run_id"
+          {
+            printf 'trial=%s\n' "$TFAS_TRIAL"
+            printf 'source_revision=%s\n' "$(git rev-parse HEAD)"
+            printf 'disposable_run_id=%s\n' "$run_id"
+            printf 'python='
+            python3 --version
+            printf 'docker='
+            docker version --format '{{.Server.Version}}'
+            printf 'compose='
+            docker compose version --short
+            printf 'chrome='
+            google-chrome --version
+          } >"test-results/repeatability-$TFAS_TRIAL.txt"
+          # This is the exact same entrypoint/documented test code as local CLI.
+          bash scripts/tfas-run.sh all "$run_id" headless
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          xml_files = list(Path("test-results").glob("tfas-*-all.xml"))
+          if len(xml_files) != 1:
+              raise SystemExit("Full-suite JUnit result is missing or ambiguous")
+          root = ET.parse(xml_files[0]).getroot()
+          cases = root.findall(".//testcase")
+          if len(cases) < 25 or any(
+              case.find(field) is not None
+              for case in cases
+              for field in ("failure", "error", "skipped")
+          ):
+              raise SystemExit("Expected at least 25 passing independent API/browser cases")
+          print(f"PASS repeatability full-suite JUnit cases: {len(cases)}")
+          PY
+          bash scripts/test-e2e.sh status "$run_id"
+          printf 'PASS isolated trial %s\n' "$TFAS_TRIAL" | tee -a "test-results/repeatability-$TFAS_TRIAL.txt"
+      - name: Upload source-versioned, sanitized result evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfas-gate7-complete-run-${{ matrix.trial }}
+          path: |
+            test-results/tfas-*-all.xml
+            test-results/repeatability-*.txt
+          if-no-files-found: ignore

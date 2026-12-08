@@ -5,3 +5,5 @@ pytest==9.2.0
 selenium==4.38.0
 ruff==0.17.6
 mypy==2.4.1
+# IANA ZoneInfo fallback for Windows, whose Python installations may lack system tzdb.
+tzdata==2026.6; sys_platform == "win32"

@@ -70,18 +70,18 @@ INSERT INTO public.tfas_recovery_probe(run_id, probe_id)
 VALUES ('$RunId', '$ProbeId');
 "@
 [void](Sql $DbName $ProbeSql)
-$Before = InvokeCompose @('ps','-q','postgres')
+$Before = InvokeCompose -Parts @('ps','-q','postgres')
 if (-not $Before) { Deny 'PostgreSQL container is missing' }
 
 # REC-08: verified project and its named volume alone are touched.
 Verify
-[void](InvokeCompose @('up','--detach','--force-recreate','--no-deps','postgres'))
-$After = InvokeCompose @('ps','-q','postgres')
+[void](InvokeCompose -Parts @('up','--detach','--force-recreate','--no-deps','postgres'))
+$After = InvokeCompose -Parts @('ps','-q','postgres')
 if (-not $After -or $After -ceq $Before) { Deny 'PostgreSQL container was not recreated' }
 $Ready = $false
 for ($Attempt = 0; $Attempt -lt 30; $Attempt++) {
     try {
-        [void](InvokeCompose @('exec','-T','postgres','pg_isready','-U','tfas_owner','-d',$DbName))
+        [void](InvokeCompose -Parts @('exec','-T','postgres','pg_isready','-U','tfas_owner','-d',$DbName))
         $Ready = $true
         break
     } catch { Start-Sleep -Seconds 2 }
@@ -129,13 +129,13 @@ Write-Output 'PASS REC-01/03: decimal invoice and six source record counts'
 $Exists = Sql $DbName "SELECT COUNT(*) FROM pg_database WHERE datname='$RestoreDb';"
 if ($Exists -cne '0') { Deny 'temporary restore target already exists' }
 Verify
-[void](InvokeCompose @('exec','-T','postgres','pg_dump','-U','tfas_owner',
+[void](InvokeCompose -Parts @('exec','-T','postgres','pg_dump','-U','tfas_owner',
                        '-Fc','-f',$DumpPath,$DbName))
 Verify
 $Exists = Sql $DbName "SELECT COUNT(*) FROM pg_database WHERE datname='$RestoreDb';"
 if ($Exists -cne '0') { Deny 'temporary restore target is no longer absent' }
-[void](InvokeCompose @('exec','-T','postgres','createdb','-U','tfas_owner',$RestoreDb))
-[void](InvokeCompose @('exec','-T','postgres','pg_restore','--exit-on-error',
+[void](InvokeCompose -Parts @('exec','-T','postgres','createdb','-U','tfas_owner',$RestoreDb))
+[void](InvokeCompose -Parts @('exec','-T','postgres','pg_restore','--exit-on-error',
                        '--no-owner','-U','tfas_owner','-d',$RestoreDb,$DumpPath))
 Verify
 $RestoredMarker = Sql $RestoreDb 'SELECT run_id FROM public.tfas_environment_identity;'
@@ -151,6 +151,6 @@ Verify
 if ((Sql $RestoreDb 'SELECT run_id FROM public.tfas_environment_identity;') -cne $RunId) {
     Deny 'restore identity lost before scoped cleanup'
 }
-[void](InvokeCompose @('exec','-T','postgres','dropdb','-U','tfas_owner',$RestoreDb))
-[void](InvokeCompose @('exec','-T','postgres','rm','-f','--',$DumpPath))
+[void](InvokeCompose -Parts @('exec','-T','postgres','dropdb','-U','tfas_owner',$RestoreDb))
+[void](InvokeCompose -Parts @('exec','-T','postgres','rm','-f','--',$DumpPath))
 Write-Output 'PASS TFAS Gate 6: independent disposable database recovery verification'
