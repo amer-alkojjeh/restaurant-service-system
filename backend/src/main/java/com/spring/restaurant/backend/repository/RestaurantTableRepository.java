@@ -3,6 +3,7 @@ package com.spring.restaurant.backend.repository;
 import com.spring.restaurant.backend.entity.RestaurantTable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,6 +13,16 @@ import java.util.List;
 
 @Repository
 public interface RestaurantTableRepository extends JpaRepository<RestaurantTable, Long> {
+    /**
+     * Serializes assignment of the next unused table number across transactions
+     * and service instances. This lock also waits for ordinary table writers;
+     * unlike an advisory lock, they do not have to opt in to this protocol.
+     * Must be called at the start of a surrounding write transaction.
+     */
+    @Modifying
+    @Query(value = "LOCK TABLE restaurant_table IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
+    void lockTableNumberAllocation();
+
     /**
      * Locks selected tables in a stable order so concurrent reservation writes
      * for the same tables are serialized until the surrounding transaction ends.
