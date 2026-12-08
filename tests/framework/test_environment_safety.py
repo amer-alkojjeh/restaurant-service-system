@@ -116,7 +116,7 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
             "project": RUN,
             "frontend_url": "http://127.0.0.1:42123",
             "backend_url": "http://127.0.0.1:42124",
-        }) + "\n", encoding="utf-8")
+        }, separators=(",", ":")) + "\n", encoding="utf-8")
         self.fake_dir = self.root / "fake-bin"
         self.fake_dir.mkdir()
         fake_script = self.fake_dir / "fake_docker.py"
@@ -189,14 +189,14 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         p = self.run_dir / "manifest.json"
         payload = json.loads(p.read_text(encoding="utf-8"))
         payload["run_id"] = "tfas-0000000000000000"
-        p.write_text(json.dumps(payload), encoding="utf-8")
+        p.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
         self.asserts_no_cleanup(self.run_lifecycle())
 
     def test_mismatched_run_endpoint_refused(self):
         p = self.run_dir / "manifest.json"
         payload = json.loads(p.read_text(encoding="utf-8"))
         payload["frontend_url"] = "http://127.0.0.1:9000"
-        p.write_text(json.dumps(payload), encoding="utf-8")
+        p.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
         self.asserts_no_cleanup(self.run_lifecycle())
 
     def test_owner_marker_mismatch_refused(self):
