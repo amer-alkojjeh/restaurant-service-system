@@ -14,8 +14,8 @@ import re
 import stat
 import subprocess
 from dataclasses import dataclass, field
-from typing import ClassVar
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 _RUN_ID = re.compile(r"tfas-[0-9a-f]{16}\Z")
