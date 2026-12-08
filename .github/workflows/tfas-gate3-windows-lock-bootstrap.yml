@@ -33,4 +33,5 @@ jobs:
           python -c "import base64,pathlib; b=pathlib.Path('requirements/external-test-windows.lock').read_bytes(); s=base64.b64encode(b).decode('ascii'); print('TFAS_WINLOCK_BEGIN'); print('TFAS_WINLOCK_BYTES',len(b)); [print('TFAS_WINLOCK_DATA:%05d:%s' % (i//200,s[i:i+200])) for i in range(0,len(s),200)]; print('TFAS_WINLOCK_END')"
       - name: Verify Windows hash-pinned clean installation
         shell: pwsh
-        run: python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements/external-test-windows.lock
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements/external-test-windows.lock
