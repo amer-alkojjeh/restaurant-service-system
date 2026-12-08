@@ -36,6 +36,8 @@ public class SimpleFloorLayoutService implements FloorLayoutService {
     @Override
     public FloorLayout add(FloorLayout floorLayout) {
         LOGGER.debug("Save layout");
+        // Preserve existing layouts even when POST contains a persisted row ID.
+        floorLayout.setId(null);
         return floorLayoutRepository.save(floorLayout);
     }
 
