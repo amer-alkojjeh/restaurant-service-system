@@ -56,6 +56,7 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         LOGGER.debug("Save table");
         // The POST route always inserts a new table, regardless of an ID supplied by the caller.
         restaurantTable.setId(null);
+        restaurantTable.setCenterCoordinates(copyCoordinatesWithoutId(restaurantTable.getCenterCoordinates()));
         return restaurantTableRepository.save(restaurantTable);
     }
 
@@ -73,7 +74,7 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         tableFound.setSeatCount(updatedTable.getSeatCount());
         tableFound.setPosDescription(updatedTable.getPosDescription());
         tableFound.setActive(updatedTable.getActive());
-        tableFound.setCenterCoordinates(updatedTable.getCenterCoordinates());
+        tableFound.setCenterCoordinates(copyCoordinatesWithoutId(updatedTable.getCenterCoordinates()));
         return restaurantTableRepository.save(tableFound);
     }
 
@@ -204,9 +205,16 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Point coordinates = partialUpdate.getCenterCoordinates();
         LOGGER.debug("set coordinates of table with id {} to {}", id , coordinates);
         RestaurantTable tableFound = findTableForUpdate(id);
-        tableFound.setCenterCoordinates(coordinates);
+        tableFound.setCenterCoordinates(copyCoordinatesWithoutId(coordinates));
         return restaurantTableRepository.save(tableFound);
     }
 
 
+    /**
+     * Coordinates are value input, not a reference to an existing persisted Point.
+     * Never cascade a caller-controlled nested ID into an existing Point record.
+     */
+    private static Point copyCoordinatesWithoutId(Point coordinates) {
+        return coordinates == null ? null : new Point(coordinates.getX(), coordinates.getY());
+    }
 }
