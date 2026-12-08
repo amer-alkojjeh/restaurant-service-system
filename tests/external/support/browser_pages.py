@@ -24,9 +24,7 @@ class BasePage:
         self.wait = WebDriverWait(driver, 30)
 
     def open(self, path: str) -> None:
-        if path not in {
-            "/login", "/message", "/users", "/billing", "/reservation", "/floorplan"
-        }:
+        if path not in {"/login", "/message", "/users", "/billing", "/reservation", "/floorplan"}:
             raise ValueError("Page route must be an allowlisted application path")
         self.driver.get(self.base_url + path)
 
@@ -44,18 +42,20 @@ class LoginPage(BasePage):
     def login(self, email: str, password: str) -> None:
         self.open("/login")
         email_input = self.wait.until(
-            lambda d: d.find_element(By.ID, "inputUsername")
-            if d.find_element(By.ID, "inputUsername").is_displayed()
-            else None
+            lambda d: (
+                d.find_element(By.ID, "inputUsername")
+                if d.find_element(By.ID, "inputUsername").is_displayed()
+                else None
+            )
         )
         email_input.send_keys(email)
         self.driver.find_element(By.ID, "password").send_keys(password)
         self.driver.find_element(By.CSS_SELECTOR, "button.btn-success").click()
         try:
             self.wait_for_route("/message")
-            self.wait.until(lambda d: bool(d.execute_script(
-                "return !!localStorage.getItem('authToken')"
-            )))
+            self.wait.until(
+                lambda d: bool(d.execute_script("return !!localStorage.getItem('authToken')"))
+            )
         except TimeoutException:
             raise AssertionError(
                 "Angular form login failed: " + capture_login_failure(self.driver)
@@ -64,19 +64,16 @@ class LoginPage(BasePage):
 
 class NavigationBar(BasePage):
     def has_link(self, label: str) -> bool:
-        return any(
-            item.is_displayed()
-            for item in self.driver.find_elements(By.LINK_TEXT, label)
-        )
+        return any(item.is_displayed() for item in self.driver.find_elements(By.LINK_TEXT, label))
 
     def wait_for_link(self, label: str) -> None:
         self.wait.until(lambda d: self.has_link(label))
 
     def logout(self) -> None:
         self.driver.find_element(By.LINK_TEXT, "Logout").click()
-        self.wait.until(lambda d: not bool(d.execute_script(
-            "return localStorage.getItem('authToken')"
-        )))
+        self.wait.until(
+            lambda d: not bool(d.execute_script("return localStorage.getItem('authToken')"))
+        )
 
 
 class UsersPage(BasePage):
@@ -138,7 +135,8 @@ class CheckoutModal(BasePage):
     def _find_dish_row(self, dish_name: str) -> WebElement | None:
         return next(
             (
-                row for row in self.driver.find_elements(By.CSS_SELECTOR, self._ROWS)
+                row
+                for row in self.driver.find_elements(By.CSS_SELECTOR, self._ROWS)
                 if dish_name in row.text
             ),
             None,
@@ -158,6 +156,4 @@ class CheckoutModal(BasePage):
         self.driver.find_element(
             By.CSS_SELECTOR, "ngb-modal-window .modal-footer button.btn-success"
         ).click()
-        self.wait.until(
-            lambda d: not d.find_elements(By.CSS_SELECTOR, "ngb-modal-window")
-        )
+        self.wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, "ngb-modal-window"))

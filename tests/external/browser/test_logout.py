@@ -10,9 +10,7 @@ from tests.external.support.config import TestRunConfig
 pytestmark = pytest.mark.browser
 
 
-def test_logout_and_protected_route(
-    admin_browser: WebDriver, tfas_run: TestRunConfig
-) -> None:
+def test_logout_and_protected_route(admin_browser: WebDriver, tfas_run: TestRunConfig) -> None:
     nav = NavigationBar(admin_browser, tfas_run.frontend_url)
     assert nav.token_present()
     nav.logout()

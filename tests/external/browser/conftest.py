@@ -25,15 +25,11 @@ def browser(request: pytest.FixtureRequest, tfas_run: TestRunConfig) -> Iterator
 
 @pytest.fixture
 def admin_browser(browser: WebDriver, tfas_run: TestRunConfig) -> WebDriver:
-    LoginPage(browser, tfas_run.frontend_url).login(
-        tfas_run.admin_email, tfas_run.admin_password
-    )
+    LoginPage(browser, tfas_run.frontend_url).login(tfas_run.admin_email, tfas_run.admin_password)
     return browser
 
 
 @pytest.fixture
-def waiter_browser(
-    browser: WebDriver, tfas_run: TestRunConfig, waiter: Waiter
-) -> WebDriver:
+def waiter_browser(browser: WebDriver, tfas_run: TestRunConfig, waiter: Waiter) -> WebDriver:
     LoginPage(browser, tfas_run.frontend_url).login(waiter.email, waiter.password)
     return browser
