@@ -12,15 +12,6 @@ import sys
 from pathlib import Path
 
 from tests.external.support.api_client import ApiClient
-from tests.external.support.business_fixtures import (
-    authenticate,
-    create_booking,
-    create_checkout,
-    create_dish,
-    create_tables,
-    record_id,
-    register_waiter,
-)
 from tests.external.support.config import load_live_run
 from tests.external.support.data_factories import SyntheticDataFactory
 
@@ -34,6 +25,17 @@ def seed(run_id: str) -> str:
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("Invalid disposable recovery run ID")
     config = load_live_run(_ROOT, run_id)
+    # Optional platform business dependencies load only after identity validation.
+    from tests.external.support.business_fixtures import (
+        authenticate,
+        create_booking,
+        create_checkout,
+        create_dish,
+        create_tables,
+        record_id,
+        register_waiter,
+    )
+
     client = ApiClient(config.frontend_url)
     admin = authenticate(client, config.admin_email, config.admin_password)
     factory = SyntheticDataFactory(run_id)
