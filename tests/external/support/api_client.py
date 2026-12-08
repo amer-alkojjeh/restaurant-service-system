@@ -33,7 +33,7 @@ class ApiResponse:
     def json(self) -> object:
         try:
             return json.loads(self.body.decode("utf-8"))
-        except (ValueError, UnicodeError) as exc:
+        except (ValueError, UnicodeError):
             raise ValueError("API response is not valid UTF-8 JSON") from None
 
     def text(self) -> str:
