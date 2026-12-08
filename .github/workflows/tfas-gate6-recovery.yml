@@ -1,0 +1,125 @@
+name: TFAS Gate 6 isolated PostgreSQL recovery
+
+on:
+  push:
+    branches:
+      - deployment/production-readiness
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tfas-gate6-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  recovery-safety-linux:
+    name: Recovery negative safety and code quality - Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install hash-locked quality tools
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r requirements/external-test.lock
+      - name: Check POSIX parser and fake-Docker rejection cases
+        run: |
+          bash -n scripts/test-recovery.sh
+          python -m unittest tests.framework.test_recovery_contract -v
+      - name: Lint, format and type-check recovery support
+        run: |
+          ruff check infra/testing/recovery/seed_records.py tests/framework/test_recovery_contract.py
+          ruff format --check infra/testing/recovery/seed_records.py tests/framework/test_recovery_contract.py
+          python -m mypy infra/testing/recovery/seed_records.py
+
+  recovery-safety-windows:
+    name: Recovery negative safety and parser - Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install hash-locked quality tools
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements/external-test-windows.lock
+      - name: Parse PowerShell and exercise fake-Docker safety cases
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'scripts/test-recovery.ps1').Path,
+            [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if (@($errors).Count -ne 0) { throw 'Recovery PowerShell syntax invalid' }
+          python -m unittest tests.framework.test_recovery_contract -v
+      - name: Check Windows recovery seeder source quality
+        shell: pwsh
+        run: |
+          ruff check infra/testing/recovery/seed_records.py tests/framework/test_recovery_contract.py
+          ruff format --check infra/testing/recovery/seed_records.py tests/framework/test_recovery_contract.py
+          python -m mypy infra/testing/recovery/seed_records.py
+
+  recovery-runtime:
+    name: Actual disposable PostgreSQL persistence and separate restore
+    needs:
+      - recovery-safety-linux
+      - recovery-safety-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run identity-scoped recovery against new disposable stack
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          mkdir -p test-results
+          log="$(mktemp)"
+          run_id=""
+          cleanup() {
+            if [[ -n "$run_id" && -d ".test-runs/$run_id" ]]; then
+              echo "Checking owned disposable stack before cleanup"
+              if bash scripts/test-e2e.sh status "$run_id" >/dev/null 2>&1; then
+                bash scripts/test-e2e.sh stop "$run_id"
+              else
+                bash scripts/test-e2e.sh recover "$run_id"
+              fi
+            fi
+            rm -f "$log"
+          }
+          trap cleanup EXIT
+          set +e
+          bash scripts/test-e2e.sh start >"$log" 2>&1
+          startup_status=$?
+          set -e
+          run_id="$(sed -n 's/^Run ID: //p' "$log" | head -n 1)"
+          [[ "$run_id" =~ ^tfas-[0-9a-f]{16}$ ]] || {
+            echo "Disposable start did not yield a verified run ID"
+            exit 1
+          }
+          [[ "$startup_status" -eq 0 ]] || {
+            echo "Disposable stack startup failed; identity-scoped recovery follows"
+            exit "$startup_status"
+          }
+          bash scripts/test-e2e.sh status "$run_id"
+          bash scripts/test-recovery.sh run "$run_id" | tee test-results/recovery-evidence.txt
+          bash scripts/test-e2e.sh status "$run_id"
+      - name: Publish non-sensitive recovery pass evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfas-recovery-evidence
+          path: test-results/recovery-evidence.txt
+          if-no-files-found: ignore
