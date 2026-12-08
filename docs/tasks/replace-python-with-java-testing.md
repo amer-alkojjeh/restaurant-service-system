@@ -1,6 +1,9 @@
-# Proposed engineering task — Replace Python full-stack and browser tests with Java
+# Superseded proposal — Replace Python full-stack and browser tests with Java
 
-**Status: PROPOSED — awaiting technical-owner approval. NO implementation authorized.**  
+> **SUPERSEDED — historical proposal, not an active implementation task.** The accepted architectural direction is to **retain Python for external API/browser testing**, adopt pytest and independent Selenium tests, and put database recovery under infrastructure ownership. See [TFAS-001 v1.0](../architecture/test-framework-architecture-specification.md), the [ADR register](../architecture/test-framework-adrs.md), and the [assertion parity matrix](../architecture/test-framework-parity-matrix.md). The current implementation task is [GitHub Issue #1](https://github.com/amer-alkojjeh/restaurant-service-system/issues/1). This original proposal is preserved for historical decision context only.
+
+
+**Status: SUPERSEDED — do not implement this Java-migration proposal.**  
 **Priority:** High — correct the CI-only developer testing workflow before increasing E2E coverage.  
 **Repository/branch:** `amer-alkojjeh/restaurant-service-system` / `deployment/production-readiness`  
 **Functional baseline:** `741efe03d689ac3ea01a03bba0e2c2e9cc8e8488`, [successful CI run 48089941683](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48089941683).  
