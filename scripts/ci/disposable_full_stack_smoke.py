@@ -192,6 +192,24 @@ def main() -> None:
     admin_password, waiter_password = seed_users()
     http("POST", "/api/v1/authentication", 401,
          body={"email": ADMIN_EMAIL, "password": "intentionally-wrong-password"})
+
+    # An actual browser supplies Origin even when Angular and /api share the
+    # same public Nginx hostname. This caught a proxy Host-port regression
+    # that authentication-only API tests without Origin could not detect.
+    browser_login = http(
+        "POST", "/api/v1/authentication", 200,
+        body={"email": ADMIN_EMAIL, "password": admin_password},
+        headers={"Origin": BASE_URL}
+    )
+    if browser_login.decode("utf-8").strip().count(".") != 2:
+        raise AssertionError("Same-origin browser authentication did not return JWT.")
+    http(
+        "POST", "/api/v1/authentication", 403,
+        body={"email": ADMIN_EMAIL, "password": admin_password},
+        headers={"Origin": "https://untrusted.example.invalid"}
+    )
+    print("PASS same-origin browser login and cross-origin rejection")
+
     admin = login(ADMIN_EMAIL, admin_password)
     waiter = login(WAITER_EMAIL, waiter_password)
 
