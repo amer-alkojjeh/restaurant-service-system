@@ -19,7 +19,7 @@ This environment is completely separate from the existing repository-root docker
 ## Safety contract
 
 1. **Generated ID:** start creates a unique run ID in the form tfas-<16 lowercase hex>; status/stop/recover require that exact ID.
-2. **Private state:** .test-runs/<run-id>/stack.env stores generated database, JWT and administrator credentials, while owner.id records the identity. Both are excluded from Git. The POSIX controller restricts file modes; Windows applies user-only ACLs.
+2. **Private state and run manifest:** .test-runs/<run-id>/stack.env stores generated database, JWT and administrator credentials, owner.id records the identity, and manifest.json contains only the run ID/project and discovered loopback frontend/backend URLs. All three are excluded from Git. The POSIX controller restricts file modes; Windows applies user-only ACLs.
 3. **No developer Compose:** controllers exclusively use infra/testing/compose.e2e.yml and --project-name <generated-id>. They never invoke the root Compose file.
 4. **No remote Docker:** remote/nonlocal Docker context or DOCKER_HOST/DOCKER_CONTEXT/TFAS_* overrides cause refusal.
 5. **Explicit ownership:** all project containers, the named test volume and default network must carry matching run and type labels before normal teardown.
@@ -27,7 +27,7 @@ This environment is completely separate from the existing repository-root docker
 7. **Recovery after partial start:** recover may remove incomplete resources only when all existing resources carry matching ownership labels, even if database marker setup failed.
 8. **No broad prune:** controllers do not use docker system prune, the ordinary dev Compose configuration, generic down -v, or --remove-orphans.
 9. **Bounded readiness:** require frontend root GET / to respond 200 and anonymous protected API GET /api/v1/users to respond 401 through Nginx.
-10. **Initial administrator only:** bootstrap provisions one synthetic administrator after test DB identity verification. Regular business data and waiter setup belong to later pytest API fixtures.
+10. **Initial administrator only:** bootstrap provisions one synthetic administrator after test DB identity verification. Its password is sent to psql through standard input rather than a Docker command argument. Regular business data and waiter setup belong to later pytest API fixtures.
 
 ## Proposed local lifecycle once Gate 2 verification is complete
 
