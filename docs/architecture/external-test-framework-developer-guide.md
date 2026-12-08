@@ -17,7 +17,8 @@
 | tests/external/api/ | Reserved for independent API business tests in WP-04 |
 | tests/external/browser/ | Reserved for independent Selenium browser tests in WP-05 |
 | requirements/external-test.in | Pin direct Python dependencies |
-| requirements/external-test.lock | Hash-locked direct and transitive Python dependencies (generated on CPython 3.12) |
+| requirements/external-test.lock | Linux CPython 3.12 hash-locked direct and transitive dependencies |
+| requirements/external-test-windows.lock | Windows CPython 3.12 hash-locked direct and transitive dependencies (including Windows-only cffi/colorama) |
 | pyproject.toml | pytest markers, strict discovery, Ruff and mypy configuration |
 
 Production backend and frontend toolchains remain in their original Maven and npm files.
@@ -48,7 +49,7 @@ Requires **CPython 3.12** (registered as py -3.12), Docker Desktop only for late
 
 ~~~powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements/external-test.lock
+.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements/external-test-windows.lock
 .\.venv\Scripts\python.exe -m pytest tests/framework -v
 .\.venv\Scripts\ruff.exe check tests/external/support tests/external/conftest.py tests/framework/test_api_client.py tests/framework/test_run_configuration.py tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
 .\.venv\Scripts\ruff.exe format --check tests/external/support tests/external/conftest.py tests/framework/test_api_client.py tests/framework/test_run_configuration.py tests/framework/test_synthetic_data.py tests/framework/test_dependency_rules.py
@@ -97,17 +98,17 @@ The client defaults to a 20-second request timeout, does not use environment pro
 Only change tool versions with a reviewed purpose; Selenium 4.38.0 is intentionally preserved for behavioral parity pending later upgrade evaluation.
 
 1. Edit requirements/external-test.in to the intended direct version(s).
-2. On CPython 3.12, install pip-tools==7.7.0 in a separate tooling environment.
+2. On CPython 3.12, install pip-tools==7.7.0 in a separate tooling environment on both Linux and Windows.
 3. Recompile the same hashed lock:
    ~~~bash
    pip-compile --generate-hashes --allow-unsafe --no-emit-index-url \
      --output-file requirements/external-test.lock requirements/external-test.in
    ~~~
-4. Verify installation with pip --require-hashes --only-binary=:all: on both Windows and Linux.
+4. On Windows CPython 3.12, generate requirements/external-test-windows.lock using the **same pip-compile flags** and input file; separately verify both locks with pip --require-hashes --only-binary=:all:. The Windows lock must include platform-only dependencies such as cffi and colorama.
 5. Execute all Docker-free framework self-tests, Ruff, mypy and the existing four production-readiness jobs.
 6. Review the diff, update this guide if versions/tooling behavior changed, and commit both requirements files together.
 
-The file is **not** to be regenerated ad hoc in every CI run: CI installs the reviewed committed lock. A new locked version may add or remove a transitive package; the complete diff must be reviewed.
+The platform locks are **not** to be regenerated ad hoc in every CI run: CI installs the reviewed committed lock. A new locked version may add or remove a transitive package; the complete diff must be reviewed.
 
 ## 7. Architectural quality boundary
 
