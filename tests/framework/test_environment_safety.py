@@ -5,6 +5,7 @@ contains copied lifecycle scripts, synthetically owned state and a fake docker
 command that records attempted operations. A separate live isolated-Compose
 validation is still required before Gate 2 is accepted.
 """
+import json
 import os
 import pathlib
 import shutil
@@ -108,6 +109,14 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
             "TFAS_JWT_SECRET=example-only-no-real-secret\n"
             "TFAS_ADMIN_PASSWORD=example-only-no-real-secret\n", encoding="utf-8",
         )
+        (self.run_dir / "manifest.json").write_text(json.dumps({
+            "schema_version": 1,
+            "kind": "disposable",
+            "run_id": RUN,
+            "project": RUN,
+            "frontend_url": "http://127.0.0.1:42123",
+            "backend_url": "http://127.0.0.1:42124",
+        }) + "\n", encoding="utf-8")
         self.fake_dir = self.root / "fake-bin"
         self.fake_dir.mkdir()
         fake_script = self.fake_dir / "fake_docker.py"
@@ -171,6 +180,24 @@ class DisposableEnvironmentGuardTests(unittest.TestCase):
         (self.run_dir / "owner.id").unlink()
         self.asserts_no_cleanup(self.run_lifecycle())
         self.assertFalse(self.log.exists())
+
+    def test_missing_run_manifest_refused(self):
+        (self.run_dir / "manifest.json").unlink()
+        self.asserts_no_cleanup(self.run_lifecycle())
+
+    def test_mismatched_run_manifest_refused(self):
+        p = self.run_dir / "manifest.json"
+        payload = json.loads(p.read_text(encoding="utf-8"))
+        payload["run_id"] = "tfas-0000000000000000"
+        p.write_text(json.dumps(payload), encoding="utf-8")
+        self.asserts_no_cleanup(self.run_lifecycle())
+
+    def test_mismatched_run_endpoint_refused(self):
+        p = self.run_dir / "manifest.json"
+        payload = json.loads(p.read_text(encoding="utf-8"))
+        payload["frontend_url"] = "http://127.0.0.1:9000"
+        p.write_text(json.dumps(payload), encoding="utf-8")
+        self.asserts_no_cleanup(self.run_lifecycle())
 
     def test_owner_marker_mismatch_refused(self):
         (self.run_dir / "owner.id").write_text("tfas-0000000000000000\n", encoding="utf-8")
