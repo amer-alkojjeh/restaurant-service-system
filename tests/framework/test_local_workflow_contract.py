@@ -49,6 +49,13 @@ class DeveloperWorkflowContractTests(unittest.TestCase):
             self.assertIn("--tfas-browser-mode", content)
             self.assertNotIn("docker compose", content)
 
+    def test_ci_never_overrides_protected_disposable_environment(self) -> None:
+        workflow = (
+            _ROOT / ".github" / "workflows" / "tfas-gate7-repeatability.yml"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("TFAS_TRIAL", workflow)
+        self.assertIn("REPEATABILITY_TRIAL", workflow)
+
     def test_windows_recovery_command_passes_full_compose_array(self) -> None:
         source = (_ROOT / "scripts" / "test-recovery.ps1").read_text(encoding="utf-8")
         self.assertIn("InvokeCompose -Parts @(", source)

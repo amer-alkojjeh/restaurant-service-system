@@ -82,7 +82,7 @@ jobs:
       - name: Exercise local CLI against a fresh verified disposable run
         shell: bash
         env:
-          TFAS_TRIAL: ${{ matrix.trial }}
+          REPEATABILITY_TRIAL: ${{ matrix.trial }}
         run: |
           set +x
           set -euo pipefail
@@ -116,7 +116,7 @@ jobs:
           }
           bash scripts/test-e2e.sh status "$run_id"
           {
-            printf 'trial=%s\n' "$TFAS_TRIAL"
+            printf 'trial=%s\n' "$REPEATABILITY_TRIAL"
             printf 'source_revision=%s\n' "$(git rev-parse HEAD)"
             printf 'disposable_run_id=%s\n' "$run_id"
             printf 'python='
@@ -127,7 +127,7 @@ jobs:
             docker compose version --short
             printf 'chrome='
             google-chrome --version
-          } >"test-results/repeatability-$TFAS_TRIAL.txt"
+          } >"test-results/repeatability-$REPEATABILITY_TRIAL.txt"
           # This is the exact same entrypoint/documented test code as local CLI.
           bash scripts/tfas-run.sh all "$run_id" headless
           python3 - <<'PY'
@@ -147,7 +147,7 @@ jobs:
           print(f"PASS repeatability full-suite JUnit cases: {len(cases)}")
           PY
           bash scripts/test-e2e.sh status "$run_id"
-          printf 'PASS isolated trial %s\n' "$TFAS_TRIAL" | tee -a "test-results/repeatability-$TFAS_TRIAL.txt"
+          printf 'PASS isolated trial %s\n' "$REPEATABILITY_TRIAL" | tee -a "test-results/repeatability-$REPEATABILITY_TRIAL.txt"
       - name: Upload source-versioned, sanitized result evidence
         if: always()
         uses: actions/upload-artifact@v4
