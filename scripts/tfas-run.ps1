@@ -59,23 +59,23 @@ try {
     $Report = "test-results/tfas-$RunId-$Action.xml"
     switch ($Action) {
         'api' {
-            InvokePython -Parts @('-m', 'pytest', 'tests/external/api', '-v',
+            InvokePython -Parts @('-m', 'pytest', 'tests/external/api', '-v', '--confcutdir=tests/external',
                 '--tfas-run-id', $RunId, "--junitxml=$Report")
         }
         'browser' {
-            InvokePython -Parts @('-m', 'pytest', 'tests/external/browser', '-v',
+            InvokePython -Parts @('-m', 'pytest', 'tests/external/browser', '-v', '--confcutdir=tests/external',
                 '--tfas-run-id', $RunId, '--tfas-browser-mode', $BrowserMode,
                 "--junitxml=$Report")
         }
         'single' {
-            InvokePython -Parts @('-m', 'pytest', $NodeId, '-vv',
+            InvokePython -Parts @('-m', 'pytest', $NodeId, '-vv', '--confcutdir=tests/external',
                 '--tfas-run-id', $RunId, '--tfas-browser-mode', $BrowserMode,
                 "--junitxml=$Report")
         }
         'recovery' { InvokeRecovery }
         'all' {
             InvokePython -Parts @('-m', 'pytest', 'tests/external/api',
-                'tests/external/browser', '-v', '--tfas-run-id', $RunId,
+                'tests/external/browser', '-v', '--confcutdir=tests/external', '--tfas-run-id', $RunId,
                 '--tfas-browser-mode', $BrowserMode, "--junitxml=$Report")
             # Recovery starts only when all API and browser cases have passed.
             InvokeRecovery

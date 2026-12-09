@@ -47,6 +47,7 @@ class DeveloperWorkflowContractTests(unittest.TestCase):
             self.assertIn("test-recovery.", content)
             self.assertIn("--tfas-run-id", content)
             self.assertIn("--tfas-browser-mode", content)
+            self.assertIn("--confcutdir=tests/external", content)
             self.assertNotIn("docker compose", content)
 
     def test_ci_never_overrides_protected_disposable_environment(self) -> None:
