@@ -42,9 +42,7 @@ pytestmark = pytest.mark.api
 
 
 def test_extension_probe(api_client: ApiClient, admin_token: str) -> None:
-    response = api_client.get(
-        "/api/v1/messages", token=admin_token, expected_status=200
-    )
+    response = api_client.get("/api/v1/messages", token=admin_token, expected_status=200)
     assert response.status == 200
 PY
 
@@ -62,9 +60,7 @@ from tests.external.support.config import TestRunConfig
 pytestmark = pytest.mark.browser
 
 
-def test_extension_probe(
-    admin_browser: WebDriver, tfas_run: TestRunConfig
-) -> None:
+def test_extension_probe(admin_browser: WebDriver, tfas_run: TestRunConfig) -> None:
     navigation = NavigationBar(admin_browser, tfas_run.frontend_url)
     navigation.wait_for_link("Users")
     assert navigation.has_link("Users")
