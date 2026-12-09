@@ -137,13 +137,17 @@ verification is a separate earlier acceptance gate.
 
 ## 6. WP-07 evidence checklist
 
-- [x] Three clean Gate 7 complete-suite Ubuntu runs at the same commit
-  (25/25 API/browser tests plus eight recovery contracts per run):
-  [GitHub Actions 48139742115](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742115).
-- [x] Windows dependency-lock installation, IANA timezone and fake-Docker
-  CLI refusal checks succeed on Windows GitHub-hosted runners (same run).
-- [x] Legacy production-readiness and Gates 2–6 remain green at the same
-  `c4b7c65` revision; see the [WP-08 cutover ledger](test-framework-cutover-ledger.md).
+- [x] Three clean Gate 7 complete-suite Ubuntu runs at revision `fb57721`,
+  each with 25/25 API/browser cases and sanitized JUnit evidence:
+  [GitHub Actions 48322749331](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749331).
+- [x] Separate Gate 6 live PostgreSQL persistence and dump/restore acceptance:
+  [GitHub Actions 48322749437](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749437).
+- [x] Gate 8 individually selected all 25 API/browser cases, passed the reversed
+  suite, and executed temporary API and browser extension tests through the
+  local CLI; it verified cleanup and unchanged runner/unrelated-test hashes:
+  [GitHub Actions 48322749487](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749487).
+- [x] Gates 2–5, Gate 3 quality checks and the original production-readiness
+  workflow are green at the same revision; see the [WP-08 cutover ledger](test-framework-cutover-ledger.md).
 - [ ] A **real local Windows Docker Desktop** run starts, verifies, executes
   API, browser and recovery tests, and stops without touching unrelated data.
 - [ ] A **real visible Chrome debugging session** is observed on that workstation

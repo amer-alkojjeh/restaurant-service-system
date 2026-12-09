@@ -65,11 +65,12 @@ maps all **79** original testing and CI obligations to real source owners.
 
 The new safety controller uses a distinct labeled Compose project, generated
 test identities and passwords, random local loopback ports and strict scoped
-teardown. Linux GitHub Actions has verified independent API and browser
-acceptance, database recovery, and **three distinct complete 25-case pytest
-suite runs** with successful cleanup. The dependency-locked Windows runner
-has passed parsing, timezone and fake-Docker safety checks on hosted Windows
-CI, **not** native local Docker Desktop/visible Chrome acceptance.
+teardown. At revision `fb57721`, Linux GitHub Actions verified independent API
+and browser acceptance, live PostgreSQL recovery, and **three distinct complete
+25-case API/browser pytest runs** with successful cleanup. Gate 8 additionally
+verified all 25 cases individually, reversed-order execution, and temporary API
+and browser test extensions through the local CLI; the probes were removed and
+the runner and unrelated test-file hashes remained unchanged. See [Gate 7](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749331), [Gate 8](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749487), and [Gate 6 recovery](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749437). The dependency-locked Windows runner has passed parsing, timezone and fake-Docker safety checks on hosted Windows CI, **not** native local Docker Desktop/visible Chrome acceptance.
 
 The original `.github/workflows/production-readiness-ci.yml` workflow and
 both `scripts/ci/disposable_*.py` smoke scripts are intentionally **retained

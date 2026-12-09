@@ -20,11 +20,14 @@ test recovery against the ordinary developer or production database.
 - [Frozen 79-obligation parity review and WP-08 cutover conditions](docs/architecture/test-framework-cutover-ledger.md)
 - [Independent staging and deployment acceptance](docs/staging-acceptance.md)
 
-**Status:** Seven workflow groups and three separate 25-test Ubuntu full-suite
-CI runs were green at `c4b7c65`. Native Windows Docker Desktop and visible
-Chrome acceptance remain open (WP-07). The original CI-only smoke is retained;
-WP-08 is an evidence-led migration and does not authorize deleting legacy
-checks, merging to `master` or deploying to Azure.
+**Status (2026-12-09):** Gates 2–8 and the original production-readiness
+workflow are green at `fb57721`. Gate 7 completed three independent Ubuntu
+runs (25/25 API/browser tests each); Gate 8 also verified all 25 tests
+individually, reversed-order execution and temporary API/browser test
+extensions with cleanup and unchanged existing runners/tests. Native Windows
+Docker Desktop and visible Chrome acceptance remain open (WP-07). The original
+CI-only smoke is retained; no legacy checks are deleted, and no merge to
+`master` or Azure deployment is authorized.
 
 ## Tech Stack
 

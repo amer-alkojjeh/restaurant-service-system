@@ -1,19 +1,20 @@
 # TFAS-001 — WP-08 source-to-implementation cutover ledger
 
-**Date:** 2026-12-08  
-**Reference implementation:** `deployment/production-readiness` at commit `c4b7c65d6f9210947c96f7773aa07b9a96a405fc`  
-**Status:** implementation audit and parallel verification **complete through WP-07 CI**; **legacy retirement blocked** until native Windows acceptance and final owner sign-off.  
+**Date:** 2026-12-09  
+**Reference implementation:** `deployment/production-readiness` at commit `fb57721f069578954d56661c6a373c733a8dab51`  
+**Status:** implementation audit and parallel verification **complete through Gate 8 AC-15**; **legacy retirement blocked** until native Windows acceptance and final owner sign-off.  
 **Original inventory:** [frozen Gate 1 matrix](test-framework-parity-matrix.md). The frozen line references below are unchanged; this ledger corrects outdated *proposed* successor identifiers without editing the historical matrix.
 
 ## Evidence and how to interpret it
 
 The original inventory contains **79 obligations**: **28 API**, **19 browser/UI**, **13 environment**, **8 recovery**, **11 established CI gates**. A successor owner is not itself proof of a runtime assertion. Evidence is split by domain:
 
-- [Gate 4 API](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742219) and [Gate 5 browser](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742281) — independently exercised pytest cases against isolated running Nginx/Spring/Angular.
-- [Gate 6 recovery](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742020) — live PostgreSQL persistence, separate dump/restore and six original count checks on Ubuntu.
-- [Gate 2 safety](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139741937) and [Gate 3 framework](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742168) — environment ownership safety and architecture/source contracts on Linux and Windows.
-- [Gate 7 three full-suite runs](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742115) — three clean, independent Ubuntu stacks, each 25/25 API/browser pytest tests plus REC-01..08; **not** native Windows Docker Desktop or actual visible-Chrome debugging.
-- [Original four-job production readiness](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48139742315) — backend, frontend, Flyway upgrades and legacy CI smoke remain unchanged and passing.
+- [Gate 4 API](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749358) and [Gate 5 browser](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749618) — independently exercised pytest cases against isolated running Nginx/Spring/Angular.
+- [Gate 6 recovery](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749437) — live PostgreSQL persistence, separate dump/restore and six original count checks on Ubuntu.
+- [Gate 2 safety](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749329) and [Gate 3 framework](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749362) — environment ownership safety and architecture/source contracts on Linux and Windows.
+- [Gate 7 three full-suite runs](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749331) — three clean, independent Ubuntu stacks, each with 25/25 API/browser pytest cases and sanitized JUnit evidence; **not** native Windows Docker Desktop or actual visible-Chrome debugging.
+- [Gate 8 cutover-readiness/AC-15](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749487) — all 25 cases independently selectable, 25/25 reversed-order suite, temporary API and browser extension tests pass through the local CLI, and temporary probes are removed with existing runners/unrelated test hashes unchanged.
+- [Original production-readiness workflow](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48322749369) — backend, frontend, Flyway upgrades and legacy CI smoke remain unchanged and passing.
 
 **Do not treat this ledger as permission to delete the legacy smoke.** ENV-12 and ENV-13 intentionally remain **parallel**: the original CI container job retains the CI-only Selenium/full-stack scripts and original cleanup, while the new separately owned and verified disposable stack is available in dedicated workflows. The original source-contract descriptions remain frozen; no stronger runtime claim (for example byte-for-byte PDF identity, Windows native headed Chrome, staging restoration or production behavior) is made.
 
@@ -121,7 +122,7 @@ all other backend/frontend paths remain prohibited.
 - [x] Three fresh Ubuntu full-suite runs are green and produce sanitized JUnit artifacts; environment safety checks reject unverified targets.
 - [x] Original four CI jobs remain represented and green; new workflows are additional and non-deploying.
 - [ ] **Native Windows Docker Desktop** full-suite execution and actual **headed Chrome** debugger acceptance (WP-07). Keep WP-07 open as explicitly requested.
-- [ ] Independently recorded single-node/reordered test execution, redacted failure-injection review and extension exercise against final revision as applicable to AC-03/11/15.
+- [x] Independently recorded single-node/reordered test execution, redacted failure-injection review and API/browser extension exercise at `fb57721` (Gate 2 and Gate 8).
 - [ ] Owner approval to retire legacy scripts and switch the original container job to identity-guarded pytest/recovery execution. Do not remove the GitHub Actions-only safety guard beforehand.
 - [ ] Final branch diff/commit audit on the **exact cutover commit**, followed by separate merge/deployment authorization if ever requested.
 
