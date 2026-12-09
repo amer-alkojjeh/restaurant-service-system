@@ -14,8 +14,8 @@ cd -- "$ROOT"
 bash scripts/test-e2e.sh status "$RUN_ID" >/dev/null ||
   fail 'Gate 2 refused the disposable target'
 
-API_PROBE="tests/external/api/test_wp08_extension_probe.py"
-UI_PROBE="tests/external/browser/test_wp08_extension_probe.py"
+API_PROBE="tests/external/api/test_wp08_api_extension_probe.py"
+UI_PROBE="tests/external/browser/test_wp08_browser_extension_probe.py"
 [[ ! -e "$API_PROBE" && ! -e "$UI_PROBE" ]] ||
   fail 'extension probe path already exists; refusing overwrite'
 
@@ -66,13 +66,18 @@ PY
 
 python3 -m ruff check "$API_PROBE" "$UI_PROBE"
 python3 -m ruff format --check "$API_PROBE" "$UI_PROBE"
-python3 -m pytest --collect-only -q "$API_PROBE" "$UI_PROBE" >/dev/null
-python3 -m pytest "$API_PROBE" "$UI_PROBE" --collect-only -q | grep -q '2 tests collected'
+if ! collection_output="$(python3 -m pytest --collect-only -q "$API_PROBE" "$UI_PROBE" 2>&1)"; then
+  printf '%s\n' "$collection_output"
+  fail 'temporary extension probes could not be collected'
+fi
+printf '%s\n' "$collection_output"
+grep -q '2 tests collected' <<< "$collection_output" ||
+  fail 'expected exactly two temporary extension probes'
 
 bash scripts/tfas-run.sh single "$RUN_ID" \
-  tests/external/api/test_wp08_extension_probe.py::test_extension_probe headless
+  tests/external/api/test_wp08_api_extension_probe.py::test_extension_probe headless
 bash scripts/tfas-run.sh single "$RUN_ID" \
-  tests/external/browser/test_wp08_extension_probe.py::test_extension_probe headless
+  tests/external/browser/test_wp08_api_extension_probe.py::test_extension_probe headless
 
 runner_after="$(sha256sum scripts/tfas-run.sh scripts/tfas-run.ps1)"
 unrelated_after="$(sha256sum \
