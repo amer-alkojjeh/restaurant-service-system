@@ -77,7 +77,7 @@ grep -q '2 tests collected' <<< "$collection_output" ||
 bash scripts/tfas-run.sh single "$RUN_ID" \
   tests/external/api/test_wp08_api_extension_probe.py::test_extension_probe headless
 bash scripts/tfas-run.sh single "$RUN_ID" \
-  tests/external/browser/test_wp08_api_extension_probe.py::test_extension_probe headless
+  tests/external/browser/test_wp08_browser_extension_probe.py::test_extension_probe headless
 
 runner_after="$(sha256sum scripts/tfas-run.sh scripts/tfas-run.ps1)"
 unrelated_after="$(sha256sum \
