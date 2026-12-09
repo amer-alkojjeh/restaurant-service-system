@@ -101,6 +101,18 @@ The original inventory contains **79 obligations**: **28 API**, **19 browser/UI*
 | GATE-10 | S3:297-332 | Container job retains persistence probe, Selenium/API business flows, restore and eventual safe scoped cleanup | `.github/workflows/production-readiness-ci.yml` | retained and green |
 | GATE-11 | S3:334-358 | Node 20 npm ci, Angular production build and Jasmine/Karma ChromeHeadless | `.github/workflows/production-readiness-ci.yml` | retained and green |
 
+## Build dependency resilience exception
+
+The only backend-path change permitted by the WP-08 read-only branch audit is
+`backend/Dockerfile`: its Maven dependency-prefetch layer now uses
+`-U` and at most four bounded attempts (15/30/45-second backoff) because
+GitHub Actions evidence showed Maven Central returning HTTP 429 while several
+independent disposable stacks built concurrently. The Java source tree,
+application dependencies, frontend source, runtime configuration and database
+schema are unchanged. The later `clean package -DskipTests` command and final
+runtime image remain the same. The audit allowlists exactly this Dockerfile;
+all other backend/frontend paths remain prohibited.
+
 ## Cutover conditions and explicitly withheld actions
 
 - [x] Source-to-owner mapping for all 79 frozen obligations; owners are actual paths/functions, checked by Gate 8 source tests.

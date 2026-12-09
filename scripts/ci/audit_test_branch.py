@@ -105,7 +105,7 @@ def main() -> int:
                 print(f"AUDIT REFUSAL: {violation}")
             return 1
         print(
-            "PASS Gate 8: only test/docs changes, owner metadata and protected legacy/deployment paths"
+            "PASS Gate 8: test/docs, bounded backend Maven retry, owner metadata and protected legacy/deployment paths"
         )
         return 0
     except (OSError, RuntimeError, subprocess.TimeoutExpired):

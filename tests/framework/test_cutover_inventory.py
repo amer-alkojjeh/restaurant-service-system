@@ -110,6 +110,14 @@ class CutoverInventoryContractTests(unittest.TestCase):
         self.assertIn("[ ] **Native Windows Docker Desktop**", ledger)
         self.assertIn("[ ] Owner approval to retire legacy", ledger)
 
+    def test_backend_dockerfile_retries_only_the_dependency_prefetch_layer(self) -> None:
+        dockerfile = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("-U dependency:go-offline", dockerfile)
+        self.assertIn('while [ "$attempt" -le 4 ]', dockerfile)
+        self.assertIn("delay=$((attempt * 15))", dockerfile)
+        self.assertIn("COPY src ./src", dockerfile)
+        self.assertIn("clean package -DskipTests", dockerfile)
+
     def test_deploy_workflows_remain_manual_only(self) -> None:
         for name in (
             "master_restaurant-backend.yml",
