@@ -35,7 +35,7 @@ def git(*args: str) -> str:
 
 
 def allowed_change(path: str) -> bool:
-    exact = {".gitignore", "README.md", "pyproject.toml"}
+    exact = {".gitignore", "README.md", "pyproject.toml", "backend/Dockerfile"}
     prefixes = ("docs/", "infra/testing/", "tests/", "requirements/external-test")
     scripts = (
         "scripts/test-e2e.",
