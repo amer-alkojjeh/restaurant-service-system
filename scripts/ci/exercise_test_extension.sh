@@ -35,7 +35,6 @@ cat > "$API_PROBE" <<'PY'
 from __future__ import annotations
 
 import pytest
-
 from tests.external.support.api_client import ApiClient
 
 pytestmark = pytest.mark.api
@@ -53,7 +52,6 @@ from __future__ import annotations
 
 import pytest
 from selenium.webdriver.remote.webdriver import WebDriver
-
 from tests.external.support.browser_pages import NavigationBar
 from tests.external.support.config import TestRunConfig
 
