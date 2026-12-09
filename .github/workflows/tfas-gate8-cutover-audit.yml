@@ -145,6 +145,7 @@ jobs:
               raise SystemExit("Reordered run failed exact case parity")
           print("PASS Gate 8: 25 independently selected cases and 25 reordered cases")
           PY
+          bash scripts/ci/exercise_test_extension.sh "$run_id"
           bash scripts/test-e2e.sh status "$run_id"
       - name: Publish only sanitized reordered-suite JUnit evidence
         if: always()

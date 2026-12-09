@@ -42,6 +42,7 @@ def allowed_change(path: str) -> bool:
         "scripts/test-recovery.",
         "scripts/tfas-run.",
         "scripts/ci/audit_test_branch.py",
+        "scripts/ci/exercise_test_extension.sh",
     )
     if path in exact or path.startswith(prefixes) or path.startswith(scripts):
         return True
