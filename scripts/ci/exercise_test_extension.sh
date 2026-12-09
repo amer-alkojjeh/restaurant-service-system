@@ -5,8 +5,8 @@ set +x
 set -euo pipefail
 umask 077
 
-ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/../.." && pwd -P)"
-RUN_ID="\${1:-}"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+RUN_ID="${1:-}"
 fail() { printf 'TFAS extension exercise refusal: %s\n' "$*" >&2; exit 2; }
 [[ "$RUN_ID" =~ ^tfas-[0-9a-f]{16}$ ]] || fail 'invalid disposable run ID'
 
@@ -42,7 +42,7 @@ pytestmark = pytest.mark.api
 
 
 def test_extension_probe(api_client: ApiClient, admin_token: str) -> None:
-    response = api_client.get("/api/v1/messages", token=admin_token, expected_status=200)
+    response = api_client.get("/api/v1/users", token=admin_token, expected_status=200)
     assert response.status == 200
 PY
 
