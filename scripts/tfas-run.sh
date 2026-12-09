@@ -51,18 +51,18 @@ REPORT="test-results/tfas-${RUN_ID}-${ACTION}.xml"
 
 case "$ACTION" in
   api)
-    python3 -m pytest tests/external/api -v --confcutdir=tests/external \
+    python3 -m pytest tests/external/api -v --confcutdir=tests \
       --tfas-run-id "$RUN_ID" --junitxml="$REPORT" ;;
   browser)
-    python3 -m pytest tests/external/browser -v --confcutdir=tests/external \
+    python3 -m pytest tests/external/browser -v --confcutdir=tests \
       --tfas-run-id "$RUN_ID" --tfas-browser-mode "$MODE" --junitxml="$REPORT" ;;
   single)
-    python3 -m pytest "$NODE_ID" -vv --confcutdir=tests/external \
+    python3 -m pytest "$NODE_ID" -vv --confcutdir=tests \
       --tfas-run-id "$RUN_ID" --tfas-browser-mode "$MODE" --junitxml="$REPORT" ;;
   recovery)
     bash scripts/test-recovery.sh run "$RUN_ID" ;;
   all)
-    python3 -m pytest tests/external/api tests/external/browser -v --confcutdir=tests/external \
+    python3 -m pytest tests/external/api tests/external/browser -v --confcutdir=tests \
       --tfas-run-id "$RUN_ID" --tfas-browser-mode "$MODE" --junitxml="$REPORT"
     # This runs only after every external API/browser test has passed.
     bash scripts/test-recovery.sh run "$RUN_ID" ;;
