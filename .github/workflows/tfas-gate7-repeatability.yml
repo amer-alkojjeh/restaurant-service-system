@@ -110,10 +110,29 @@ jobs:
             echo "Disposable start did not yield a verified run ID"
             exit 1
           }
-          [[ "$startup_status" -eq 0 ]] || {
-            echo "Disposable stack startup failed; identity-scoped recovery follows"
+          if [[ "$startup_status" -ne 0 ]]; then
+            echo "Disposable stack startup failed; sanitized diagnostics follow"
+            python3 - "$log" ".test-runs/$run_id/stack.env" <<'PY'
+          import sys
+          from pathlib import Path
+
+          log_path = Path(sys.argv[1])
+          env_path = Path(sys.argv[2])
+          secrets = []
+          if env_path.is_file():
+              for line in env_path.read_text(encoding="utf-8").splitlines():
+                  if "=" not in line:
+                      continue
+                  key, value = line.split("=", 1)
+                  if value and key.endswith(("PASSWORD", "SECRET", "TOKEN")):
+                      secrets.append(value)
+          output = log_path.read_text(encoding="utf-8", errors="replace")
+          for secret in sorted(secrets, key=len, reverse=True):
+              output = output.replace(secret, "[REDACTED]")
+          print("\n".join(output.splitlines()[-100:]))
+          PY
             exit "$startup_status"
-          }
+          fi
           bash scripts/test-e2e.sh status "$run_id"
           {
             printf 'trial=%s\n' "$REPEATABILITY_TRIAL"
