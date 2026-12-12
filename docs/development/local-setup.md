@@ -57,8 +57,8 @@ Do not change a real environment's profile merely to obtain a sample login. The 
 
 ## Develop the frontend and backend independently
 
-- [Frontend commands](../../frontend/README.md) — Angular development server, build and tests.
-- [Backend commands](../../backend/Readme.md) — Maven and required application variables.
+- [Frontend commands](frontend.md) — Angular development server, build and tests.
+- [Backend commands](backend.md) — Maven and required application variables.
 
 The checked-in Angular development environment calls `http://localhost:8080/api/v1`. Unlike the production Angular build, it does not use the Compose Nginx proxy. When running `ng serve` separately, set `CORS_ALLOWED_ORIGINS=http://localhost:4200` for the backend.
 

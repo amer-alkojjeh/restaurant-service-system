@@ -15,8 +15,8 @@ Technical documentation is maintained with the application source. The root [REA
 ## Development
 
 - [Local setup](development/local-setup.md) — Docker Compose, configuration and application profiles.
-- [Frontend development](../frontend/README.md) — Angular development and build commands.
-- [Backend development](../backend/Readme.md) — Spring Boot configuration and execution.
+- [Frontend development](development/frontend.md) — Angular development and build commands.
+- [Backend development](development/backend.md) — Spring Boot configuration and execution.
 - [Database migrations](../backend/src/main/resources/db/migrations/README.md) — migration ownership and schema history.
 
 ## Testing
