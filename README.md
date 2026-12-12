@@ -1,173 +1,102 @@
-# End-to-End Restaurant Service Automation
+# Restaurant Service System
 
-This project implements a full-stack restaurant management platform featuring real-time table reservations with an
-interactive floor layout, invoicing, and full administrative control over users and menu items. The application is built
-using **Angular**, **Spring Boot**, **Docker**, and deployed to **Azure** with a **CI/CD pipeline** powered by GitHub
-Actions.
-
-## Automated testing — current migration state
-
-The project maintains its original Java 21 backend, Angular frontend, Flyway
-migration and container verification jobs. In the separate
-`deployment/production-readiness` working branch, a parallel, fully disposable
-**pytest API + Selenium/Chrome browser + PostgreSQL backup/restore** suite is
-also available with verified local/CI runner commands for Linux and Windows.
-The test stack uses generated credentials, random loopback ports, isolated
-volumes, positive resource identity checks and restricted cleanup; never run
-test recovery against the ordinary developer or production database.
-
-- [Start, debug and stop a verified disposable run](docs/architecture/test-framework-developer-verification.md)
-- [Frozen 79-obligation parity review and WP-08 cutover conditions](docs/architecture/test-framework-cutover-ledger.md)
-- [Independent staging and deployment acceptance](docs/staging-acceptance.md)
-
-**Status (2026-12-09):** Gates 2–8 and the original production-readiness
-workflow are green at `fb57721`. Gate 7 completed three independent Ubuntu
-runs (25/25 API/browser tests each); Gate 8 also verified all 25 tests
-individually, reversed-order execution and temporary API/browser test
-extensions with cleanup and unchanged existing runners/tests. Native Windows
-Docker Desktop and visible Chrome acceptance remain open (WP-07). The original
-CI-only smoke is retained; no legacy checks are deleted, and no merge to
-`master` or Azure deployment is authorized.
-
-## Tech Stack
+An Angular and Spring Boot application for managing restaurant tables, reservations, menu items, users and billing. The application stores business data in PostgreSQL and can run as a Docker Compose stack with an Nginx frontend and API proxy.
 
 [![Production Readiness CI](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=master&label=production-readiness-ci&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml)
 [![Backend Azure Deployment](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/master_restaurant-backend.yml?branch=master&label=backend-deployment&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/master_restaurant-backend.yml)
 [![Frontend Azure Deployment](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/azure-static-web-apps-jolly-coast-0df939010.yml?branch=master&label=frontend-deployment&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/azure-static-web-apps-jolly-coast-0df939010.yml)
 
-The **production-readiness CI** badge reports build and test results on `master`. The two **Azure deployment** badges track separate, manually triggered deployments; deployment failures do not necessarily indicate failing builds or tests.
-<table style="width:100%; border-collapse: collapse;">
-  <thead>
-    <tr>
-      <th style="text-align:left; padding: 8px;">Group</th>
-      <th style="text-align:left; padding: 8px;">Technologies</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style="padding: 8px;"><strong>Backend</strong></td>
-      <td style="padding: 8px;">
-        <img src="https://img.shields.io/badge/Java-21-red?style=plastic&logo=openjdk&logoColor=white" alt="Java" />
-        <img src="https://img.shields.io/badge/Spring%20Boot-3.4.5-brightgreen?style=plastic&logo=spring&logoColor=white" alt="Spring Boot" />
-        <img src="https://img.shields.io/badge/Spring%20Data%20JPA-JPA-6DB33F?style=plastic&logo=spring&logoColor=white" alt="Spring Data JPA" />
-        <img src="https://img.shields.io/badge/Hibernate-ORM-59666C?style=plastic&logo=hibernate&logoColor=white" alt="Hibernate" />
-        <img src="https://img.shields.io/badge/Flyway-10.10.0-CC0200?style=plastic&logo=flyway&logoColor=white" alt="Flyway" />
-        <img src="https://img.shields.io/badge/PostgreSQL-15.2-blue?style=plastic&logo=postgresql&logoColor=white" alt="PostgreSQL" />
-      </td>
-    </tr>
-    <tr>
-      <td style="padding: 8px;"><strong>Frontend</strong></td>
-      <td style="padding: 8px;">
-        <img src="https://img.shields.io/badge/Angular-19.0.0-d33af0?style=plastic&logo=angular&logoColor=white" alt="Angular" />
-        <img src="https://img.shields.io/badge/TypeScript-5.4.5-09476B?style=plastic&logo=typescript&logoColor=white" alt="TypeScript" />
-        <img src="https://img.shields.io/badge/HTML-5-orange?style=plastic&logo=html5&logoColor=white" alt="HTML5" />
-        <img src="https://img.shields.io/badge/Bootstrap-5.3.6-7952B3?style=plastic&logo=bootstrap&logoColor=white" alt="Bootstrap" />
-      </td>
-    </tr>
-    <tr>
-      <td style="padding: 8px;"><strong>Infrastructure</strong></td>
-      <td style="padding: 8px;">
-        <img src="https://img.shields.io/badge/Docker-28.0.4-blue?style=plastic&logo=docker&logoColor=white" alt="Docker Compose" />
-        <img src="https://img.shields.io/badge/Cloud-Azure-0078D4?style=plastic&logo=microsoftazure&logoColor=white" alt="Azure" />
-        <img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?style=plastic&logo=githubactions&logoColor=white" alt="GitHub Actions" />
-      </td>
-    </tr>
-    <tr>
-      <td style="padding: 8px;"><strong>Tools</strong></td>
-      <td style="padding: 8px;">
-        <img src="https://img.shields.io/badge/IntelliJ_IDEA-2E2E2E?style=plastic&logo=intellijidea&logoColor=white" alt="IntelliJ IDEA" />
-        <img src="https://img.shields.io/badge/UML-FABD14?style=plastic&logo=uml&logoColor=white" alt="UML" />
-      </td>
-    </tr>
-  </tbody>
-</table>
+The CI badge reports builds and tests on `master`. The Azure badges report separate deployment workflows, which require manual execution. A deployment failure is not necessarily a compilation or test failure.
 
-## Key Features
+## Functionality
 
-- **Real-Time Reservations**: Users can create and manage bookings powered via a layout editor. The system uses an
-  optimized seating algorithm to ensure that groups are placed at adjacent tables whenever possible.
-- **Automated Invoicing**: Invoices are generated automatically for completed reservations, reducing manual work and
-  minimizing human error.
-- **Workflow Automation**: Core business processes are streamlined and automated, improving operational efficiency and
-  reducing the need for manual intervention.
-- **Front-End and Back-End Integration**: Tight integration between Angular frontend and Spring Boot backend ensures a
-  seamless and responsive user experience.
-- **Scalable Deployment**: Containerized backend deployed via Docker on Azure App Service, with PostgreSQL on Azure
-  Flexible Server and a frontend hosted on Azure Static Web Apps for reliable and scalable operations.
+- **Tables and reservations:** interactive floor layout, multi-table bookings, reservation-conflict checks and protection against deactivating reserved tables.
+- **Users and access control:** administrator and waiter permissions, JWT authentication and rejection of tokens belonging to blocked users.
+- **Menu and billing:** dish management, checkout with idempotency keys, stored invoices and PDF invoice output.
+- **Persistence:** PostgreSQL storage with Flyway-managed schema migrations.
 
 ## Architecture
 
-<table>
-    <tr>
-        <td valign="top">
-<pre style="margin: 0;">
-Application Architecture (Runtime)
-───────────────────────────────
-  [Developer]
-       │
-       ▼
-  [GitHub Repo]
-       |
-       ▼
-  [ Client Layer]
-  ├─ Angular Frontend
-  └─ Bootstrap UI
-       │
-       ▼
-  [API Gateway]
-       │
-       ▼
-  [Services Layer]        now        
-  ├─ Reservation        ─────────
-  ├─ Layout Management 
-  ├─ Invoicing
-  ├─ Menu Management
-  └─ User Management
-       │
-       ▼
-[Shared Persistence Layer]
-       │
-       ▼
- [PostgreSQL DB]
-</pre>
-        </td>
-        <td valign="top">
-<pre style="margin: 0;">
-Development & Deployment Pipeline
-────────────────────────────────────────
-[Developer]
-    │
-    ▼
-[GitHub Repo]
-(frontend + backend + infra + migrations)
-    │
-    ▼  (Push / PR triggers)
-    [GitHub Actions CI/CD]
-    ├─ Build frontend assets
-    ├─ Build backend app
-    ├─ Run tests
-    ├─ Build Docker images
-    └─ Push images → [Azure Container Registry]
-                   │
-next               ▼
-─────>    +------------------------+
-          |     Deployment         |
-          +------------------------+
-          |                        |
-          ▼                        ▼
-[Azure Static Web Apps]      [Azure App Service]
-   (frontend files)          (backend container)
-                                   │
-                                   ▼
-                            [Config: Env Vars]
-                                   │
-                                   ▼
-                            [Azure PostgreSQL DB]
-                          (Managed, secure connection)
-                                   │
-                                   ▼
-                           [Azure Blob Storage]
-</pre>
-        </td>
-    </tr>
-</table>
+The local and disposable CI environment runs three services:
+
+```text
+Browser
+   |
+   v
+Nginx (Angular assets and /api/v1 proxy)
+   |
+   v
+Spring Boot REST API (authentication and business logic)
+   |
+   v
+PostgreSQL (schema managed with Flyway)
+```
+
+Nginx serves the Angular build and forwards API requests to Spring Boot. The backend and database communicate on the Compose network. Backend and PostgreSQL host ports are bound to loopback in the checked-in Compose configuration.
+
+The Azure deployment workflows are separate from this Compose setup. In particular, Azure Static Web Apps does not automatically provide the same Nginx API proxy; the deployed frontend-to-backend routing requires its own configuration and acceptance tests.
+
+## Technology
+
+| Component | Stack |
+| --- | --- |
+| Frontend | Angular 19, TypeScript, Bootstrap |
+| Backend | Java 21, Spring Boot 3.4.5, Spring Security, Spring Data JPA |
+| Database | PostgreSQL 15.2, Flyway 10.10.0 |
+| Runtime | Docker Compose, Nginx |
+| Verification | Maven/JUnit, Python 3.12/pytest, Selenium/Chrome, GitHub Actions |
+
+## Run locally
+
+Install Docker with Compose support, then create a local environment file from the supplied template:
+
+```bash
+cp .env.example .env
+```
+
+Replace the placeholder database password and JWT secret in `.env` before starting the services. Use new local credentials; never reuse production secrets or commit `.env`.
+
+```bash
+docker compose --env-file .env up --build -d
+```
+
+By default, the frontend is available at `http://localhost:4200` and the backend is also bound to `127.0.0.1:8080`. The frontend uses the same-origin Nginx route for `/api/v1` requests.
+
+Stop the stack with:
+
+```bash
+docker compose --env-file .env down
+```
+
+This leaves the named PostgreSQL volume intact. Removing the volume destroys the local database contents.
+
+## Testing and verification
+
+The [production-readiness workflow](.github/workflows/production-readiness-ci.yml) checks backend tests, frontend verification, PostgreSQL migrations and a disposable full-stack Compose run with API, browser and recovery checks.
+
+An additional isolated test framework covers API and Selenium browser cases, disposable environment ownership and PostgreSQL persistence/restore. Gate 7 verified three independent Ubuntu suite runs; Gate 8 checked individual case selection, reversed-order execution and temporary test extensions. The original CI smoke scripts remain in place alongside the new framework.
+
+**Recorded evidence (12 December 2026):** the [post-merge production-readiness run on `master`](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48924806766) passed. The [Gate 8 pull-request run](https://github.com/amer-alkojjeh/restaurant-service-system/actions/runs/48922913301) also passed. These runs verify the tested revisions and environments; they do not establish that an Azure staging or production deployment is operational.
+
+Test environments use isolated databases and generated credentials. Do not direct disposable recovery tests at a developer, staging or production database.
+
+## Release status
+
+PR [#2](https://github.com/amer-alkojjeh/restaurant-service-system/pull/2) was merged into `master` on 12 December 2026. **That merge did not deploy the application to Azure.** Both Azure deployment workflows are manual-only.
+
+Remaining release work includes:
+
+- Native Windows Docker Desktop full-suite verification and a visible Chrome debugging session (WP-07).
+- Owner-approved decision on retiring the original CI smoke and completing the testing-framework cutover (WP-08).
+- Credential rotation and remediation of previously exposed configuration history.
+- Verification of Azure application identity, deployment credentials, frontend API routing and an independently provisioned staging environment.
+- Completion of the production release checklist and explicit deployment approval.
+
+The most recent Azure deployment attempts reviewed (6 December 2026) failed during Azure authentication/deployment, not the preceding backend or frontend builds.
+
+## Documentation
+
+- [Developer test workflow and Windows acceptance](docs/architecture/test-framework-developer-verification.md)
+- [Testing-framework parity and cutover ledger](docs/architecture/test-framework-cutover-ledger.md)
+- [Staging acceptance requirements](docs/staging-acceptance.md)
+- [Production release checklist](docs/production-release.md)
