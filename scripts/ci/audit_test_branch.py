@@ -22,9 +22,7 @@ VERIFIED_GITHUB_README_COMMITS = {
         "Change project title in README from 'Restaurant Service System' "
         "to 'Service Operations Management System'"
     ),
-    "91e6161885fe643f5976b11a0b967c7456761769": (
-        "Remove technology badges from README"
-    ),
+    "91e6161885fe643f5976b11a0b967c7456761769": ("Remove technology badges from README"),
 }
 
 
@@ -38,10 +36,7 @@ def allowed_committer(
         return False
     if committer == EXPECTED_OWNER:
         return True
-    return (
-        committer == GITHUB_COMMITTER
-        and VERIFIED_GITHUB_README_COMMITS.get(sha) == subject
-    )
+    return committer == GITHUB_COMMITTER and VERIFIED_GITHUB_README_COMMITS.get(sha) == subject
 
 
 BANNED_MESSAGE = re.compile(

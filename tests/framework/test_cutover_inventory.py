@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import ast
 import pathlib
-import runpy
 import re
+import runpy
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
