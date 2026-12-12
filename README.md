@@ -1,7 +1,7 @@
 <h1 align="center">Service Operations Management System</h1>
 
 <p align="center">
-  <a href="https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=master&label=CI&labelColor=24292F&color=24292F&logo=githubactions&logoColor=2088FF&style=flat-square"></a>
+  <a href="https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml?query=branch%3Adeployment%2Fproduction-readiness"><img alt="Development CI" src="https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=deployment%2Fproduction-readiness&label=Development%20CI&labelColor=24292F&logo=githubactions&logoColor=2088FF&style=flat-square"></a>
 </p>
 
 <p align="center">
