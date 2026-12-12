@@ -13,6 +13,37 @@ from pathlib import Path
 
 BASELINE = "741efe03d689ac3ea01a03bba0e2c2e9cc8e8488"
 EXPECTED_OWNER = ("Amer Alkojjeh", "44032656+amer-alkojjeh@users.noreply.github.com")
+GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
+# Two GitHub-signed, README-only commits verified through GitHub on 2026-12-12.
+# Their complete immutable SHAs limit the exception; do not allow GitHub
+# committer metadata for arbitrary new commits.
+VERIFIED_GITHUB_README_COMMITS = {
+    "cb9b1af62471974b8aa7b49e029518aa3d6403a7": (
+        "Change project title in README from 'Restaurant Service System' "
+        "to 'Service Operations Management System'"
+    ),
+    "91e6161885fe643f5976b11a0b967c7456761769": (
+        "Remove technology badges from README"
+    ),
+}
+
+
+def allowed_committer(
+    sha: str,
+    author: tuple[str, str],
+    committer: tuple[str, str],
+    subject: str,
+) -> bool:
+    if author != EXPECTED_OWNER:
+        return False
+    if committer == EXPECTED_OWNER:
+        return True
+    return (
+        committer == GITHUB_COMMITTER
+        and VERIFIED_GITHUB_README_COMMITS.get(sha) == subject
+    )
+
+
 BANNED_MESSAGE = re.compile(
     r"(?i)(co-authored-by:.*(bot|openai|chatgpt|codex)|openai|chatgpt|\bgpt\b)"
 )
@@ -76,20 +107,26 @@ def main() -> int:
 
         commit_rows = git(
             "log",
-            "--format=%an%x09%ae%x09%cn%x09%ce%x09%s",
+            "--format=%H%x09%an%x09%ae%x09%cn%x09%ce%x09%s",
             BASELINE + ".." + sha,
         ).splitlines()
         if not commit_rows:
             violations.append("No commits after functional-code baseline")
         for record in commit_rows:
-            fields = record.split("\t", 4)
-            if len(fields) != 5:
+            fields = record.split("\t", 5)
+            if len(fields) != 6:
                 violations.append("Invalid author/committer metadata")
                 continue
-            author_name, author_email, committer_name, committer_email, subject = fields
-            if (author_name, author_email) != EXPECTED_OWNER:
+            commit_sha, author_name, author_email, committer_name, committer_email, subject = fields
+            author = (author_name, author_email)
+            if author != EXPECTED_OWNER:
                 violations.append("Unexpected commit author identity")
-            if (committer_name, committer_email) != EXPECTED_OWNER:
+            if not allowed_committer(
+                commit_sha,
+                author,
+                (committer_name, committer_email),
+                subject,
+            ):
                 violations.append("Unexpected committer identity")
             if BANNED_MESSAGE.search(subject):
                 violations.append("Unexpected AI/coauthor marker in commit subject")

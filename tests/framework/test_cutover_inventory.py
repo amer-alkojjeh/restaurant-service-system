@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import runpy
 import re
 import unittest
 
@@ -117,6 +118,29 @@ class CutoverInventoryContractTests(unittest.TestCase):
         self.assertIn("delay=$((attempt * 15))", dockerfile)
         self.assertIn("COPY src ./src", dockerfile)
         self.assertIn("clean package -DskipTests", dockerfile)
+
+    def test_gate8_uses_only_two_pinned_github_committer_exceptions(self) -> None:
+        audit = runpy.run_path(str(ROOT / "scripts" / "ci" / "audit_test_branch.py"))
+        allowed = audit["allowed_committer"]
+        owner = audit["EXPECTED_OWNER"]
+        github = audit["GITHUB_COMMITTER"]
+        pinned = audit["VERIFIED_GITHUB_README_COMMITS"]
+        self.assertEqual(len(pinned), 2)
+        self.assertEqual(
+            set(pinned),
+            {
+                "cb9b1af62471974b8aa7b49e029518aa3d6403a7",
+                "91e6161885fe643f5976b11a0b967c7456761769",
+            },
+        )
+        self.assertTrue(allowed("0" * 40, owner, owner, "Ordinary commit"))
+        for sha, subject in pinned.items():
+            with self.subTest(commit=sha):
+                self.assertTrue(allowed(sha, owner, github, subject))
+                self.assertFalse(allowed("0" * 40, owner, github, subject))
+                self.assertFalse(allowed(sha, ("Unknown", "unknown@example.org"), github, subject))
+                self.assertFalse(allowed(sha, owner, ("GitHub", "wrong@example.org"), subject))
+                self.assertFalse(allowed(sha, owner, github, subject + " amended"))
 
     def test_deploy_workflows_remain_manual_only(self) -> None:
         for name in (
