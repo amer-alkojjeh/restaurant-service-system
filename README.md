@@ -1,4 +1,4 @@
-<h1 align="center">Restaurant Service System</h1>
+<h1 align="center">Service Operations Management System</h1>
 
 <p align="center">
   <a href="https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=master&label=CI&logo=github"></a>
