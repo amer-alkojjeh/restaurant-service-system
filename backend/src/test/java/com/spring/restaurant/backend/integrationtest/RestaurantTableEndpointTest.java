@@ -75,6 +75,7 @@ class RestaurantTableEndpointTest implements TestData {
 
     @BeforeEach
     void setUp() {
+        reservationRepository.deleteAll();
         tableRepository.deleteAll();
         table = RestaurantTable.RestaurantTableBuilder.aTable()
             .withTableNum(TEST_TABLE_TABLE_NUM)
@@ -169,7 +170,7 @@ class RestaurantTableEndpointTest implements TestData {
         RestaurantTable savedTable = tableRepository.save(table);
 
         MvcResult mvcResult = mockMvc.perform(delete(TABLE_BASE_URI + "/" + savedTable.getId())
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -223,7 +224,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -338,6 +339,133 @@ class RestaurantTableEndpointTest implements TestData {
     }
 
     @Test
+    void givenMultiTableFutureReservation_whenDeactivatingOneTable_thenConflictAndBookingPreserved() throws Exception {
+        table.setActive(true);
+        RestaurantTable first = tableRepository.save(table);
+        RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(first.getTableNum() + 1)
+            .withSeatCount(4)
+            .withActive(true)
+            .withPosDescription("Second table")
+            .build());
+
+        LocalDateTime start = LocalDateTime.now().plusDays(3).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        Reservation booking = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Multi-table booking")
+            .withNumberOfGuests(6)
+            .withStartDateTime(start)
+            .withEndDateTime(start.plusHours(1))
+            .withTables(new HashSet<>(Arrays.asList(first, second)))
+            .build());
+
+        RestaurantTableStatusDto update = new RestaurantTableStatusDto();
+        update.setId(first.getId());
+        update.setActive(false);
+
+        MvcResult result = mockMvc.perform(patch(TABLE_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(update))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getResponse().getStatus());
+        assertTrue(result.getResponse().getContentAsString().contains("future reservation uses multiple tables"));
+        assertTrue(tableRepository.findById(first.getId()).orElseThrow().getActive());
+        assertTrue(tableRepository.findById(second.getId()).orElseThrow().getActive());
+        Reservation preserved = reservationRepository.findById(booking.getId()).orElseThrow();
+        assertEquals(2, preserved.getRestaurantTables().size());
+    }
+
+    @Test
+    void givenSingleAndMultiTableFutureReservations_whenDeactivationRejected_thenNoneAreDeleted() throws Exception {
+        table.setActive(true);
+        RestaurantTable first = tableRepository.save(table);
+        RestaurantTable second = tableRepository.save(RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(first.getTableNum() + 1)
+            .withSeatCount(4)
+            .withActive(true)
+            .withPosDescription("Second table")
+            .build());
+        LocalDateTime start = LocalDateTime.now().plusDays(4).withHour(11).withMinute(0).withSecond(0).withNano(0);
+
+        Reservation single = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Single-table booking")
+            .withNumberOfGuests(2)
+            .withStartDateTime(start)
+            .withEndDateTime(start.plusHours(1))
+            .withTables(new HashSet<>(List.of(first)))
+            .build());
+        Reservation multi = reservationRepository.save(Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Multi-table booking")
+            .withNumberOfGuests(6)
+            .withStartDateTime(start.plusHours(2))
+            .withEndDateTime(start.plusHours(3))
+            .withTables(new HashSet<>(Arrays.asList(first, second)))
+            .build());
+
+        RestaurantTableStatusDto update = new RestaurantTableStatusDto();
+        update.setId(first.getId());
+        update.setActive(false);
+
+        MvcResult result = mockMvc.perform(patch(TABLE_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(update))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andReturn();
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getResponse().getStatus());
+        assertTrue(tableRepository.findById(first.getId()).orElseThrow().getActive());
+        assertTrue(reservationRepository.findById(single.getId()).isPresent());
+        assertEquals(2, reservationRepository.findById(multi.getId()).orElseThrow().getRestaurantTables().size());
+        assertEquals(2, reservationRepository.count());
+    }
+
+    @Test
+    void givenTableWithPastAndFutureReservations_whenDeactivated_thenOnlyFutureReservationIsDeleted() throws Exception {
+        RestaurantTable savedTable = tableRepository.save(table);
+
+        LocalDateTime pastStart = LocalDateTime.now().minusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime pastEnd = pastStart.plusHours(1);
+        Reservation pastReservation = Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Past reservation")
+            .withNumberOfGuests(2)
+            .withStartDateTime(pastStart)
+            .withEndDateTime(pastEnd)
+            .withTables(new HashSet<>(Arrays.asList(savedTable)))
+            .build();
+        Reservation savedPastReservation = reservationRepository.save(pastReservation);
+
+        LocalDateTime futureStart = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime futureEnd = futureStart.plusHours(1);
+        Reservation futureReservation = Reservation.ReservationBuilder.aReservation()
+            .withGuestName("Future reservation")
+            .withNumberOfGuests(2)
+            .withStartDateTime(futureStart)
+            .withEndDateTime(futureEnd)
+            .withTables(new HashSet<>(Arrays.asList(savedTable)))
+            .build();
+        reservationRepository.save(futureReservation);
+
+        RestaurantTableStatusDto disabledTableDto = new RestaurantTableStatusDto();
+        disabledTableDto.setActive(false);
+        disabledTableDto.setId(savedTable.getId());
+
+        MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(disabledTableDto))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andDo(print())
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), mvcResult.getResponse().getStatus());
+        assertEquals(1, reservationRepository.findAll().size());
+        assertTrue(reservationRepository.findById(savedPastReservation.getId()).isPresent());
+        assertEquals(false, tableRepository.findById(savedTable.getId()).orElseThrow().getActive());
+
+        reservationRepository.deleteAll();
+    }
+
+    @Test
     void givenOneTableWithReservationInPast_whenSetActiveFalseAsAdmin_thenRestaurantTableRepositoryAndReservationRepositoryUnchangedAndTableDeactivated() throws Exception {
         RestaurantTable savedTable = tableRepository.save(table);
         Reservation reservation = Reservation.ReservationBuilder.aReservation()
@@ -378,30 +506,27 @@ class RestaurantTableEndpointTest implements TestData {
     }
 
     @Test
-    void givenOneTableWithReservationInPast_whenDeleteByIdAsAdmin_thenRestaurantTableRepositoryAndReservationRepositoryEmpty() throws Exception {
+    void givenTableWithHistoricalReservation_whenDeleteByIdAsAdmin_thenConflictAndHistoryIsPreserved() throws Exception {
         RestaurantTable savedTable = tableRepository.save(table);
+        LocalDateTime start = LocalDateTime.now().minusDays(1)
+            .withHour(10).withMinute(0).withSecond(0).withNano(0);
         Reservation reservation = Reservation.ReservationBuilder.aReservation()
             .withGuestName(TEST_GUEST_FOR_VALID_RESERVATION)
             .withNumberOfGuests(4)
-            .withStartDateTime(LocalDateTime.now().plusNanos(100000000L))
-            .withEndDateTime(LocalDateTime.now().plusNanos(200000000L))
-            .withTables(new HashSet<>(Arrays.asList(table)))
-            .build();//create (very short) reservation
-        reservationRepository.save(reservation);
-        Thread.sleep(201L);// wait until reservation is (only just) in the past
+            .withStartDateTime(start)
+            .withEndDateTime(start.plusHours(2))
+            .withTables(new HashSet<>(Arrays.asList(savedTable)))
+            .build();
+        Reservation savedReservation = reservationRepository.save(reservation);
 
         MvcResult mvcResult = mockMvc.perform(delete(TABLE_BASE_URI + "/" + savedTable.getId())
             .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
             .andDo(print())
             .andReturn();
-        MockHttpServletResponse response = mvcResult.getResponse();
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-
-        assertEquals(0, tableRepository.findAll().size());
-        assertEquals(0, reservationRepository.findAll().size());
-
-        reservationRepository.deleteAll();//cleanup
+        assertEquals(HttpStatus.CONFLICT.value(), mvcResult.getResponse().getStatus());
+        assertTrue(tableRepository.findById(savedTable.getId()).isPresent());
+        assertTrue(reservationRepository.findById(savedReservation.getId()).isPresent());
     }
 
     @Test
@@ -415,7 +540,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -451,6 +576,25 @@ class RestaurantTableEndpointTest implements TestData {
             () -> assertEquals(savedTable.getPosDescription(), returnedTableDto.getPosDescription()),
             () -> assertEquals(savedTable.getSeatCount(), returnedTableDto.getSeatCount())
         );
+    }
+
+    @Test
+    void givenTableWithCoordinates_whenCloned_thenCoordinatesArePreserved() throws Exception {
+        table.setCenterCoordinates(new Point(2.5, 4.5));
+        RestaurantTable savedTable = tableRepository.save(table);
+
+        MvcResult mvcResult = mockMvc.perform(post(TABLE_BASE_URI + "/clone/" + savedTable.getId())
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, ADMIN_ROLES)))
+            .andDo(print())
+            .andReturn();
+
+        assertEquals(HttpStatus.OK.value(), mvcResult.getResponse().getStatus());
+        RestaurantTableDto clonedTable = objectMapper.readValue(
+            mvcResult.getResponse().getContentAsString(), RestaurantTableDto.class);
+
+        assertNotNull(clonedTable.getCenterCoordinates());
+        assertEquals(2.5, clonedTable.getCenterCoordinates().getX());
+        assertEquals(4.5, clonedTable.getCenterCoordinates().getY());
     }
 
     @Test
@@ -513,7 +657,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();
@@ -547,7 +691,7 @@ class RestaurantTableEndpointTest implements TestData {
         MvcResult mvcResult = mockMvc.perform(patch(TABLE_BASE_URI)
             .contentType(MediaType.APPLICATION_JSON)//IMPORTANT, else unsupported media type error
             .content(body)
-            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(ADMIN_USER, USER_ROLES)))
+            .header(securityProperties.getAuthHeader(), jwtTokenizer.getAuthToken(DEFAULT_USER, USER_ROLES)))
             .andDo(print())
             .andReturn();
         MockHttpServletResponse response = mvcResult.getResponse();

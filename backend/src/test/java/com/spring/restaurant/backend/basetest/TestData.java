@@ -1,9 +1,11 @@
 package com.spring.restaurant.backend.basetest;
 
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.ArrayList;
 import java.util.List;
 
+@ExtendWith(AuthenticatedUsersExtension.class)
 public interface TestData {
 
     Long ID = 1L;
@@ -32,7 +34,7 @@ public interface TestData {
             add("ROLE_USER");
         }
     };
-    String DEFAULT_USER = "admin@email.com";
+    String DEFAULT_USER = "waiter@email.com";
     List<String> USER_ROLES = new ArrayList<>() {
         {
             add("ROLE_USER");

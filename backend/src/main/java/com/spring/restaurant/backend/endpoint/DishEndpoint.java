@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
 
@@ -48,23 +49,29 @@ public class DishEndpoint {
         return dishMapper.dishEntityToDto(dishService.findOne(id));
     }
 
-    @PostMapping({"/"})
+    @PostMapping({"", "/"})
+    @Secured("ROLE_ADMIN")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add a new dish")
     public DishDto add(@Valid @RequestBody DishDto dishDto) {
-        LOGGER.info("POST " + BASE_URL + " message body: {}", dishDto);
+        LOGGER.info("POST " + BASE_URL);
         return dishMapper.dishEntityToDto(dishService.add(dishMapper.dishDtoToEntity(dishDto)));
     }
 
     @PutMapping
+    @Secured("ROLE_ADMIN")
     @Operation(summary = "Update an existing dish")
     public DishDto update(@Valid @RequestBody DishDto dishDto) {
-        LOGGER.info("PUT " + BASE_URL + " message body: {}", dishDto);
+        if (dishDto.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dish ID is required for update.");
+        }
+        LOGGER.info("PUT " + BASE_URL);
         return dishMapper.dishEntityToDto(dishService.update(dishMapper.dishDtoToEntity(dishDto)));
     }
 
 
     @DeleteMapping(value = "/{id}")
+    @Secured("ROLE_ADMIN")
     @Operation(summary = "Delete a dish by id")
     public void delete(@PathVariable("id") Long id) {
         LOGGER.info("DELETE " + BASE_URL + "/{}", id);

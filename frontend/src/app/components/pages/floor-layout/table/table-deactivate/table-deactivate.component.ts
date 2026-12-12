@@ -28,6 +28,10 @@ export class TableDeactivateComponent implements OnInit {
   ngOnInit() {
   }
 
+  public get hasMultiTableReservations(): boolean {
+    return this.reservations?.some(reservation => reservation.restaurantTables?.length > 1) ?? false;
+  }
+
   public deactivateTable(id: number) {
     this.tableService.setTableActive(id, false).subscribe({
       next: () => {

@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { Reservation } from '../dtos/reservation';
 
 @Injectable({
@@ -9,47 +8,86 @@ export class TimeUtilsService {
 
   constructor() { }
 
+  public getCurrentLocalDateTimeAsIsoString(): string {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(now);
+
+    const values: {[key: string]: string} = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') {
+        values[part.type] = part.value;
+      }
+    }
+
+    const milliseconds = now.getMilliseconds().toString().padStart(3, '0');
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}:${values.second}.${milliseconds}`;
+  }
+
   public getCurrentLocalTimeAsIsoString(): string {
-    return formatDate(Date.now(), 'yyy-MM-ddTHH:mm', 'en-US', '+0200'  );
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date());
+
+    const values: {[key: string]: string} = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') {
+        values[part.type] = part.value;
+      }
+    }
+
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
   }
 
 
-  public getDateTimeStringForInvoiceId(dateTime: Date): string {
-        
-    
-    // ASSUMPTION:
-    // It is assumed that the backend uses a numerical ID of at least 64-bit. (e.g.: Java datatype Long)
-    // This would mean that the maximum value is "2^(63)-1", which would be represented as 19-digits (decimal).
-    // There are 17 digits for a DateTime from year to milliseconds (inclusive) when using zero-padding, 
-    // therefore such an ID is suitable for the assumed backend.
-    return '' +
-      dateTime.getFullYear()  + '' +
-      // JavaScript Month representation is 0-based: 
-      // "The getMonth() method returns the month (from 0 to 11) for the specified date, according to local time."
-      // See: https://www.w3schools.com/jsref/jsref_getmonth.asp
-      // Therefore "+1" is added to get a date representation we are used to read.
-      (dateTime.getMonth() + 1).toString().padStart(2, '0')  + '' +
-      dateTime.getDay().toString().padStart(2, '0')  + '' +
-      dateTime.getHours().toString().padStart(2, '0') + '' +
-      dateTime.getMinutes().toString().padStart(2, '0') + '' +
-      dateTime.getSeconds().toString().padStart(2, '0') + '' +
-      dateTime.getMilliseconds().toString().padStart(3, '0');
-  }
+  /**
+   * Formats a backend LocalDateTime as restaurant-local wall time.
+   * The input has no timezone, so its clock fields are preserved exactly
+   * instead of being interpreted in the browser's timezone.
+   */
+  public formatRestaurantLocalDateTime(value: string): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value || '');
+    if (!match) {
+      return value || '';
+    }
 
+    const [, year, month, day, hour, minute, second = '0'] = match;
+    const wallClockAsUtc = new Date(Date.UTC(
+      Number(year), Number(month) - 1, Number(day),
+      Number(hour), Number(minute), Number(second)
+    ));
+
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(wallClockAsUtc);
+  }
 
   public getMinutesRoundedUpToNextQuarterOfHour(currentHour: number, currentMinute: number): number {
 
     if (currentHour === 23 && currentMinute >= 45) {
-      return currentMinute + 1; // +1  to avoid problem with running over to next minute
+      // The next quarter would fall on the following day. Keep the final
+      // representable same-day minute and never produce an invalid minute 60.
+      return Math.min(currentMinute + 1, 59);
     }
 
-    console.log('currentMinute: ' + currentMinute);
     const numberOfPastFullQuarters = Math.floor(currentMinute / 15);
-    console.log('numberOfPastFullQuarters: ' + numberOfPastFullQuarters);
-    const minutesRoundedUpToNextQuarterOfHour =  ((numberOfPastFullQuarters + 1) * 15) % 60;
-    console.log('minutesRoundedUpToNextQuarterOfHour: ' + minutesRoundedUpToNextQuarterOfHour);
-
-    return minutesRoundedUpToNextQuarterOfHour;
+    return ((numberOfPastFullQuarters + 1) * 15) % 60;
 
   }
 
@@ -91,23 +129,16 @@ export class TimeUtilsService {
   }
 
   public reservationStartedInThePast(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const startTimeOfReservation =  Date.parse(reservation.startDateTime);
-    return startTimeOfReservation <= currentTime;
+    return reservation.startDateTime.substring(0, 16) <= this.getCurrentLocalTimeAsIsoString();
   }
 
   public reservationStartsInTheFuture(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const startTimeOfReservation =  Date.parse(reservation.startDateTime);
-    // As we don't allow the endTime to equal the startTime in the future, '>=' is used intentionally
-    return startTimeOfReservation >= currentTime;
+    // Compare restaurant-local wall-clock values; the browser's timezone is irrelevant.
+    return reservation.startDateTime.substring(0, 16) >= this.getCurrentLocalTimeAsIsoString();
   }
 
   reservationFinishedInThePast(reservation: Reservation): boolean {
-    const currentTime = Date.parse(this.getCurrentLocalTimeAsIsoString());
-    const endTimeOfReservation =  Date.parse(reservation.endDateTime);
-    // As we don't allow the endTime to equal the startTime in the future, '>=' is used intentionally
-    return endTimeOfReservation <= currentTime;
+    return reservation.endDateTime.substring(0, 16) <= this.getCurrentLocalTimeAsIsoString();
   }
 
   /**
@@ -165,7 +196,7 @@ export class TimeUtilsService {
       const startTimeInMinutes = this.getTimeInMinutes(startTime);
       const endTime = startTimeInMinutes + offsetInMinutes;
 
-      if (endTime > FULL_DAY_IN_MINUTES){
+      if (endTime >= FULL_DAY_IN_MINUTES){
         return '23:59';
       } else {
         const endHour = Math.floor(endTime / 60);

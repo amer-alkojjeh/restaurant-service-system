@@ -22,7 +22,7 @@ import java.util.List;
 @RestController
 @RequestMapping(value = "/api/v1/messages")
 @Tag(name = "Messages")
-@Secured("ROLE_ADMIN")
+@Secured({"ROLE_ADMIN", "ROLE_USER"})
 @Slf4j
 public class MessageEndpoint {
 
@@ -44,10 +44,10 @@ public class MessageEndpoint {
     }
 
     @PostMapping
+    @Secured("ROLE_ADMIN")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Publish a new message")
     public DetailedMessageDto create(@Valid @RequestBody MessageInquiryDto messageDto) {
-        LOGGER.info("POST /api/v1/messages body: {}", messageDto);
         return messageMapper.messageToDetailedMessageDto(
             messageService.publishMessage(messageMapper.messageInquiryDtoToMessage(messageDto)));
     }

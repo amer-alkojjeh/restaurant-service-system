@@ -8,7 +8,7 @@ public class ApplicationUserDto {
     private String email;
     private String firstName;
     private String lastName;
-    private boolean admin;
+    private Boolean admin;
     private Long ssnr;
 
     public Long getId() {
@@ -29,9 +29,9 @@ public class ApplicationUserDto {
 
     public void setLastName(String lastName) { this.lastName = lastName; }
 
-    public boolean isAdmin() { return admin; }
+    public Boolean getAdmin() { return admin; }
 
-    public void setAdmin(boolean admin) { this.admin = admin; }
+    public void setAdmin(Boolean admin) { this.admin = admin; }
 
     public Long getSsnr() { return ssnr; }
 
@@ -59,11 +59,8 @@ public class ApplicationUserDto {
     public String toString() {
         return "ApplicationUserDto{" +
             "id=" + id +
-            ", email='" + email + '\'' +
-            ", firstName='" + firstName + '\'' +
-            ", lastName='" + lastName + '\'' +
+            ", personalDetails='[REDACTED]'" +
             ", admin=" + admin +
-            ", ssnr=" + ssnr +
             '}';
     }
 

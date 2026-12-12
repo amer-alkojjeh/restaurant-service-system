@@ -5,8 +5,10 @@ import com.spring.restaurant.backend.exception.NotFoundException;
 import com.spring.restaurant.backend.exception.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -35,20 +37,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(value = {NotFoundException.class})
     protected ResponseEntity<Object> handleNotFound(RuntimeException ex, WebRequest request) {
-        LOGGER.warn(ex.getMessage());
+        LOGGER.warn("Request rejected: {}", ex.getClass().getSimpleName());
         return handleExceptionInternal(ex, ex.getMessage(), new HttpHeaders(), HttpStatus.NOT_FOUND, request);
     }
 
     @ExceptionHandler(value = {ValidationException.class})
     protected ResponseEntity<Object> handleNotValidationException(RuntimeException ex, WebRequest request) {
-        LOGGER.warn(ex.getMessage());
+        LOGGER.warn("Request rejected: {}", ex.getClass().getSimpleName());
         return handleExceptionInternal(ex, ex.getMessage(), new HttpHeaders(), HttpStatus.UNPROCESSABLE_ENTITY, request);
     }
 
     @ExceptionHandler(value = {DependentDataException.class})
     protected ResponseEntity<Object> handleDependentDataException(RuntimeException ex, WebRequest request) {
-        LOGGER.warn(ex.getMessage());
+        LOGGER.warn("Request rejected: {}", ex.getClass().getSimpleName());
         return handleExceptionInternal(ex, ex.getMessage(), new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    /**
+     * A database uniqueness or foreign-key constraint is a conflict, not an
+     * uncaught server failure. Never expose SQL, constraint names or values
+     * from the persistence exception in the HTTP response.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    protected ResponseEntity<Object> handleDataIntegrityViolation(
+        DataIntegrityViolationException ex, WebRequest request) {
+        LOGGER.warn("Request rejected: database integrity constraint");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("message", "The request conflicts with existing data.");
+        return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     /**
@@ -56,9 +72,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * from e.g. Spring
      */
 
+    @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
                                                                   HttpHeaders headers,
-                                                                  HttpStatus status, WebRequest request) {
+                                                                  HttpStatusCode status, WebRequest request) {
         Map<String, Object> body = new LinkedHashMap<>();
         //Get all errors
         List<String> errors = ex.getBindingResult()
@@ -66,9 +83,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             .stream()
             .map(err -> err.getField() + " " + err.getDefaultMessage())
             .collect(Collectors.toList());
-        body.put("Validation errors", errors);
+        body.put("message", "Validation failed.");
+        body.put("validationErrors", errors);
 
-        return new ResponseEntity<>(body.toString(), headers, status);
+        return new ResponseEntity<>(body, headers, status);
 
     }
 }

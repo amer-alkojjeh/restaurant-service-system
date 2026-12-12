@@ -9,7 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.annotation.Secured;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
@@ -34,6 +36,7 @@ public class FloorLayoutEndpoint {
     }
 
     @GetMapping(value = "/{id}")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get layout with ID")
     public FloorLayoutDto findOne(@PathVariable("id") Long id) {
         LOGGER.info("GET " + PATH + "/{}", id);
@@ -50,10 +53,13 @@ public class FloorLayoutEndpoint {
         );
     }
 
-    @Secured("ROLE_USER")
+    @Secured("ROLE_ADMIN")
     @PatchMapping
     @Operation(summary = "update layout")
     public FloorLayoutDto update(@Valid @RequestBody FloorLayoutDto floorLayoutDto) {
+        if (floorLayoutDto.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Layout ID is required for update.");
+        }
         LOGGER.info("PATCH " + PATH + " with id {}", floorLayoutDto.getId());
         return floorLayoutMapper.floorLayoutEntityToFloorLayoutDto(
             floorLayoutService.update(floorLayoutMapper.floorLayoutDtoToFloorLayoutEntity(floorLayoutDto))

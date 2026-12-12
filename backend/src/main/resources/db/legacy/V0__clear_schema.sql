@@ -1,3 +1,7 @@
+-- ARCHIVED LEGACY SCRIPT: DESTRUCTIVE.
+-- This script drops every table in the current PostgreSQL schema.
+-- It is intentionally stored outside Flyway's configured migration locations.
+-- Do not execute it against any database containing data.
 DO $$ DECLARE
     r RECORD;
 BEGIN

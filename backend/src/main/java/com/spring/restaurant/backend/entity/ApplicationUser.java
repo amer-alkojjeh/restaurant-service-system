@@ -136,12 +136,9 @@ public class ApplicationUser {
         return "ApplicationUser{" +
             "id=" + id +
             ", admin=" + admin +
-            ", firstName='" + firstName + '\'' +
-            ", lastName='" + lastName + '\'' +
-            ", ssnr=" + ssnr +
-            ", email='" + email + '\'' +
-            ", password='" + password + '\'' +
-            ", blocked='" + blocked + '\'' +
+            ", personalDetails='[REDACTED]'" +
+            ", password='[REDACTED]'" +
+            ", blocked=" + blocked +
             '}';
     }
 
@@ -152,7 +149,7 @@ public class ApplicationUser {
             ",\"lastName\": " + "\"" + lastName + "\"" +
             ",\"ssnr\": " + ssnr +
             ",\"email\": " + "\"" + email + "\"" +
-            ",\"password\": " + "\"" + password + "\"" +
+            ",\"password\": \"[REDACTED]\"" +
             ",\"blocked\": " + blocked + "}";
     }
 

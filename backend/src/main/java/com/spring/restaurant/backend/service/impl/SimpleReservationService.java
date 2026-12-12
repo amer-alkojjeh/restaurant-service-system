@@ -49,7 +49,6 @@ public class SimpleReservationService implements ReservationService {
         Optional<Reservation> reservationOptional = reservationRepository.findById(id);
         if (reservationOptional.isPresent()) {
             Reservation foundReservation = reservationOptional.get();
-            LOGGER.debug("foundReservation: {}", foundReservation);
             return foundReservation;
         } else {
             throw new NotFoundException(String.format("Could not find reservation with id %s", id));
@@ -83,9 +82,12 @@ public class SimpleReservationService implements ReservationService {
 
 
     @Override
+    @Transactional
     public Reservation createReservation(Reservation reservation) {
         LOGGER.trace("createReservation(Reservation reservation)");
-        LOGGER.debug(reservation.toString());
+
+        // POST must create a new booking, never merge over an existing reservation.
+        reservation.setId(null);
 
         Set<RestaurantTable> tablesWithFullInformation = getTablesWithFullInformation(reservation.getRestaurantTables());
         reservation.setRestaurantTables(tablesWithFullInformation);
@@ -129,7 +131,7 @@ public class SimpleReservationService implements ReservationService {
     @Override
     @Transactional
     public Reservation updateReservation(Reservation reservation) {
-        LOGGER.debug("updateReservation({})", reservation);
+        LOGGER.debug("Update reservation with id {}", reservation.getId());
         // will throw an exception if reservation with given ID is not found:
         findOne(reservation.getId());
 
@@ -139,28 +141,41 @@ public class SimpleReservationService implements ReservationService {
         validator.validateModifiedReservation(reservation, reservationRepository, restaurantTableRepository);
 
         Reservation modifiedReservation =  reservationRepository.save(reservation);
-        LOGGER.debug("Modified reservation: {}", modifiedReservation);
         return  modifiedReservation;
     }
 
     private Set<RestaurantTable> getTablesWithFullInformation(Set<RestaurantTable> tablesWithJustIdFilled){
 
-        // TODO refactor
-        if(null == tablesWithJustIdFilled){
+        if (tablesWithJustIdFilled == null || tablesWithJustIdFilled.isEmpty()) {
             throw new ValidationException("The reservation must contain tables.");
         }
 
-        Set<RestaurantTable> tablesWithFullInformation = new HashSet<RestaurantTable>();
+        List<Long> tableIds = tablesWithJustIdFilled.stream()
+            .map(RestaurantTable::getId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .sorted()
+            .toList();
 
-        for(RestaurantTable t:tablesWithJustIdFilled){
-            Optional<RestaurantTable> tableWithInformation = restaurantTableRepository.findById(t.getId());
-            if(tableWithInformation.isPresent()){
-                tablesWithFullInformation.add(tableWithInformation.get());
-            }else{
-                throw new ValidationException("Table with id=" + t.getId() + " not found.");
+        if (tableIds.size() != tablesWithJustIdFilled.size()) {
+            throw new ValidationException("Every selected table must have a valid ID.");
+        }
+
+        // Acquire locks in ascending ID order to serialize overlapping booking attempts
+        // and reduce the risk of deadlocks when a reservation uses multiple tables.
+        List<RestaurantTable> lockedTables = restaurantTableRepository.findAllByIdInForUpdate(tableIds);
+        if (lockedTables.size() != tableIds.size()) {
+            Set<Long> foundIds = new HashSet<>();
+            for (RestaurantTable table : lockedTables) {
+                foundIds.add(table.getId());
+            }
+            for (Long tableId : tableIds) {
+                if (!foundIds.contains(tableId)) {
+                    throw new ValidationException("Table with id=" + tableId + " not found.");
+                }
             }
         }
 
-        return tablesWithFullInformation;
+        return new HashSet<>(lockedTables);
     }
 }

@@ -6,7 +6,10 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.spring.restaurant.backend.entity.*;
+import com.spring.restaurant.backend.exception.CheckoutConflictException;
 import com.spring.restaurant.backend.repository.BillRepository;
+import com.spring.restaurant.backend.repository.BillRepository.BillSummaryProjection;
+import com.spring.restaurant.backend.repository.DishRepository;
 import com.spring.restaurant.backend.repository.PurchaseRepository;
 import com.spring.restaurant.backend.repository.UserRepository;
 import com.spring.restaurant.backend.service.BillService;
@@ -21,14 +24,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
@@ -36,6 +46,7 @@ public class SimpleBillService implements BillService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
     private final UserRepository userRepository;
+    private final DishRepository dishRepository;
     private final PurchaseRepository purchaseRepository;
     private final BillRepository billRepository;
     private static final Path TEMP_DIR = Paths.get(
@@ -44,40 +55,135 @@ public class SimpleBillService implements BillService {
     private final int MAX_PDF_SIZE = 10 * 1024 * 1024; // 10MB limit
 
     @Autowired
-    public SimpleBillService(UserRepository userRepository, PurchaseRepository purchaseRepository, BillRepository billRepository) {
+    public SimpleBillService(UserRepository userRepository, DishRepository dishRepository, PurchaseRepository purchaseRepository, BillRepository billRepository) {
         this.userRepository = userRepository;
+        this.dishRepository = dishRepository;
         this.purchaseRepository = purchaseRepository;
         this.billRepository = billRepository;
     }
 
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public List<Purchase> buyDishes(Bill bill) throws ValidationException {
-        LOGGER.info("Bill with dishes: {}", bill);
+        return buyDishes(bill, null);
+    }
 
-//        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-//        LocalDateTime paidAt = LocalDateTime.parse(bill.getPaidAt(), formatter);
-        List<Dish> dishesList = bill.getDishes();
-        if (!dishesList.isEmpty()) {
-            for (Dish dish : dishesList) {
-                Purchase temp = new Purchase();
-                temp.setDish(dish);
-                temp.setPaid(true);
-                temp.setPaidAt(bill.getPaidAt());
-                temp.setInvoiceId(bill.getInvoiceId());
-                purchaseRepository.save(temp);
-            }
-        } else {
-            throw new ValidationException("At least one dish is needed to be bought");
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<Purchase> buyDishes(Bill bill, String idempotencyKey) throws ValidationException {
+        if (bill == null) {
+            throw new ValidationException("Invoice details are required.");
+        }
+        if (bill.getPaidAt() == null) {
+            throw new ValidationException("A payment date is required.");
+        }
+        List<Dish> requestedDishes = bill.getDishes();
+        if (requestedDishes == null || requestedDishes.isEmpty()) {
+            throw new ValidationException("At least one dish is needed to be bought.");
+        }
+        if (requestedDishes.stream().anyMatch(dish -> dish == null || dish.getId() == null)) {
+            throw new ValidationException("Every purchased dish must reference an existing dish.");
         }
 
-        List<Purchase> purchases = purchaseRepository.findAllByInvoiceId(bill.getInvoiceId());
-        LOGGER.info(purchases.toString());
-        LOGGER.info("reservationStartedAt: " + bill.getReservationStartedAt());
-        LOGGER.info("servedTables: " + bill.getServedTables());
-        // TODO maybe pass just purchases and bill?
+        // Checkout always creates a new bill. A client-supplied persisted row ID
+        // must never turn a new checkout into an update of an existing invoice.
+        bill.setId(null);
+
+        if (idempotencyKey != null) {
+            UUID checkoutUuid;
+            try {
+                checkoutUuid = UUID.fromString(idempotencyKey);
+            } catch (IllegalArgumentException ex) {
+                throw new ValidationException("A valid checkout UUID is required.");
+            }
+            if (!checkoutUuid.toString().equals(idempotencyKey)) {
+                throw new ValidationException("A canonical checkout UUID is required.");
+            }
+
+            // Lock by request identity before querying for an existing invoice.
+            // This serializes overlapping submissions across application instances,
+            // including the first one (which has no bill row yet).
+            long lockId = checkoutUuid.getMostSignificantBits() ^ checkoutUuid.getLeastSignificantBits();
+            billRepository.acquireCheckoutLock(lockId);
+
+            String fingerprint = checkoutFingerprint(bill);
+            Bill completed = billRepository.findByCheckoutKey(idempotencyKey);
+            if (completed != null) {
+                if (!fingerprint.equals(completed.getCheckoutFingerprint())) {
+                    throw new CheckoutConflictException();
+                }
+                return purchaseRepository.findAllByInvoiceIdOrderByIdAsc(completed.getInvoiceId());
+            }
+
+            bill.setCheckoutKey(idempotencyKey);
+            bill.setCheckoutFingerprint(fingerprint);
+        }
+
+        List<Long> dishIds = requestedDishes.stream().map(Dish::getId).distinct().toList();
+        Map<Long, Dish> catalogDishes = new HashMap<>();
+        for (Dish dish : dishRepository.findAllById(dishIds)) {
+            catalogDishes.put(dish.getId(), dish);
+        }
+
+        // New clients omit the invoice number and use the database sequence.
+        // Legacy clients may still supply a matching identifier through the
+        // compatibility endpoint; the unique database constraint remains authoritative.
+        if (bill.getInvoiceId() == null) {
+            bill.setInvoiceId(billRepository.nextInvoiceId());
+        } else if (billRepository.findByInvoiceId(bill.getInvoiceId()) != null) {
+            throw new ValidationException("An invoice with this number already exists.");
+        }
+
+        List<Purchase> purchasesToSave = new java.util.ArrayList<>();
+        for (Dish requestedDish : requestedDishes) {
+            Dish catalogDish = catalogDishes.get(requestedDish.getId());
+            if (catalogDish == null) {
+                throw new ValidationException("Dish with id=" + requestedDish.getId() + " does not exist.");
+            }
+            Purchase purchase = new Purchase();
+            purchase.setDish(catalogDish);
+            purchase.setPaid(true);
+            purchase.setPaidAt(bill.getPaidAt());
+            purchase.setInvoiceId(bill.getInvoiceId());
+            purchasesToSave.add(purchase);
+        }
+
+        // Persist purchases and invoice in one transaction. Any checked validation/PDF
+        // failure rolls the entire operation back instead of leaving orphan purchases.
+        List<Purchase> purchases = purchaseRepository.saveAll(purchasesToSave);
         createPdfOfBill(purchases, bill);
         return purchases;
+    }
+
+    /**
+     * Fingerprint the authenticated actor, checkout timestamp, table context
+     * and requested dish IDs (including quantities). Request order does not
+     * change the identity. Prices and client-supplied persisted IDs are not
+     * authoritative and are deliberately excluded.
+     */
+    private String checkoutFingerprint(Bill bill) throws ValidationException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            updateFingerprint(digest, currentUser().getEmail());
+            updateFingerprint(digest, bill.getPaidAt().toString());
+            updateFingerprint(digest, bill.getReservationStartedAt());
+            updateFingerprint(digest, bill.getServedTables());
+            bill.getDishes().stream().map(Dish::getId).sorted()
+                .forEach(id -> updateFingerprint(digest, id.toString()));
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required for checkout integrity.", e);
+        }
+    }
+
+    private static void updateFingerprint(MessageDigest digest, String value) {
+        byte[] bytes = value == null ? null : value.getBytes(StandardCharsets.UTF_8);
+        digest.update(ByteBuffer.allocate(Integer.BYTES)
+            .putInt(bytes == null ? -1 : bytes.length).array());
+        if (bytes != null) {
+            digest.update(bytes);
+        }
     }
 
     @Override
@@ -121,7 +227,6 @@ public class SimpleBillService implements BillService {
                 throw new ValidationException("Generated PDF exceeds maximum size of 10MB");
             }
             LOGGER.info("PDF size: {} bytes", pdfBytes.length);
-            LOGGER.info("PDF type: {}", baos.toByteArray() instanceof byte[] ? "byte[]" : "unknown");
 
             bill.setPdf(pdfBytes);
             bill.setTotalCost(computeTotal(itemCounts));
@@ -143,12 +248,17 @@ public class SimpleBillService implements BillService {
         if (user == null) {
             throw new ValidationException("User not found for email: " + usermail);
         }
-        LOGGER.info("Current user: {}", user);
         return user;
     }
 
     private PdfPTable buildHeaderTable(Bill bill, Font addressFont) throws IOException, DocumentException {
-        Image logo = Image.getInstance("src/main/resources/image/leaf.png");
+        Image logo;
+        try (InputStream logoStream = getClass().getResourceAsStream("/image/leaf.png")) {
+            if (logoStream == null) {
+                throw new IOException("Invoice logo resource /image/leaf.png was not found.");
+            }
+            logo = Image.getInstance(logoStream.readAllBytes());
+        }
         logo.scaleAbsolute(15, 15);
 
         // --- Left: Logo + Restaurant Name ---
@@ -316,15 +426,15 @@ public class SimpleBillService implements BillService {
 
 
     @Override
-    public List<Bill> getAllBills() {
-        LOGGER.debug("Get all bills");
-        return billRepository.findAll();
+    public List<BillSummaryProjection> getAllBillSummaries() {
+        LOGGER.debug("Get invoice summaries");
+        return billRepository.findAllSummaries();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Bill getBillByInvoiceId(Long invoiceId) {
-        LOGGER.info("Finding Bill for invoice id {}", invoiceId);
+        LOGGER.info("Find bill by invoice number");
         return billRepository.findByInvoiceId(invoiceId);
     }
 }

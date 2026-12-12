@@ -1,19 +1,19 @@
 import {Component, OnInit} from '@angular/core';
 import {AlertService} from '../../../services/alert.service';
-import {Bill} from '../../../dtos/bill';
+import {BillSummary} from '../../../dtos/bill-summary';
 import {BillService} from '../../../services/bill.service';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {BillingAddComponent} from './billing-add/billing-add.component';
-import {DatePipe, NgForOf} from '@angular/common';
+import {NgForOf} from '@angular/common';
 import {RouterLink, RouterLinkActive} from '@angular/router';
+import {TimeUtilsService} from '../../../services/time-utils.service';
 
 @Component({
   selector: 'app-billing',
   templateUrl: './billing.component.html',
   standalone: true,
   imports: [
-    DatePipe,
-    NgForOf,
+        NgForOf,
     RouterLinkActive,
     RouterLink
   ],
@@ -24,10 +24,10 @@ export class BillingComponent implements OnInit {
   error: boolean = false;
   errorMessage: string = '';
 
-  constructor(private alertService: AlertService, private billService: BillService, private modalService: NgbModal) {
+  constructor(private alertService: AlertService, private billService: BillService, private modalService: NgbModal, private timeUtilsService: TimeUtilsService) {
   }
 
-  bills: Bill[];
+  bills: BillSummary[];
 
   ngOnInit(): void {
     this.loadBills();
@@ -35,9 +35,9 @@ export class BillingComponent implements OnInit {
 
   loadBills(): void {
     this.billService.getBills().subscribe({
-      next: (bills: Bill[] = []) => {
+      next: (bills: BillSummary[] = []) => {
         this.bills = bills;
-        console.log('Bills loaded:', this.bills);
+        console.log('Invoice summaries loaded:', this.bills.length);
       },
       error: (err) => {
         console.error('Failed to load bills:', err);
@@ -66,7 +66,11 @@ export class BillingComponent implements OnInit {
    * get a pdf of bill
    * @param invoiceId of the invoice
    */
-  getInvoicePDF(invoiceId: number) {
+  formatPaidAt(paidAt: string | null): string {
+    return this.timeUtilsService.formatRestaurantLocalDateTime(paidAt || '');
+  }
+
+  getInvoicePDF(invoiceId: string) {
     this.billService.getInvoicePdf(invoiceId).subscribe({
       next: (res) => {
         const byteCharacters = atob(res.pdf);

@@ -13,11 +13,18 @@ public class Bill {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column
+    @Column(nullable = false, unique = true)
     private Long invoiceId;
 
     @Column(name = "pdf", nullable = false, columnDefinition = "bytea")
     private byte[] pdf;
+
+    // NULL for historical invoices and callers using the legacy checkout contract.
+    @Column(name = "checkout_key", unique = true, length = 36)
+    private String checkoutKey;
+
+    @Column(name = "checkout_fingerprint", length = 64)
+    private String checkoutFingerprint;
 
     @Column
     private LocalDateTime paidAt;
@@ -60,6 +67,22 @@ public class Bill {
 
     public void setInvoiceId(Long invoiceId) {
         this.invoiceId = invoiceId;
+    }
+
+    public String getCheckoutKey() {
+        return checkoutKey;
+    }
+
+    public void setCheckoutKey(String checkoutKey) {
+        this.checkoutKey = checkoutKey;
+    }
+
+    public String getCheckoutFingerprint() {
+        return checkoutFingerprint;
+    }
+
+    public void setCheckoutFingerprint(String checkoutFingerprint) {
+        this.checkoutFingerprint = checkoutFingerprint;
     }
 
     public byte[] getPdf() {
@@ -134,11 +157,10 @@ public class Bill {
         return "Bill{" +
             "id=" + id +
             ", invoiceId=" + invoiceId +
-            ", pdf='" + Arrays.toString(pdf) + '\'' +
+            ", pdfBytes=" + (pdf == null ? 0 : pdf.length) +
             ", paidAt=" + paidAt +
             ", totalCost=" + totalCost +
-            ", reservationStartedAt='" + reservationStartedAt + '\'' +
-            ", servedTables='" + servedTables + '\'' +
+            ", billingContext='[REDACTED]'" +
             '}';
     }
 }

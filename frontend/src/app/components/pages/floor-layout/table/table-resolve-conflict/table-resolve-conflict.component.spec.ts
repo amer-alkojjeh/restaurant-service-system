@@ -8,7 +8,7 @@ describe('TableResolveConflictComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ TableResolveConflictComponent ]
+      imports: [ TableResolveConflictComponent ]
     })
     .compileComponents();
   }));

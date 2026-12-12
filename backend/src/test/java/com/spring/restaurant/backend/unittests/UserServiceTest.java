@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.xml.bind.ValidationException;
@@ -94,7 +97,15 @@ public class UserServiceTest implements TestData {
             .withSsnr(TEST_USER_SSNR)
             .buildApplicationUser();
         userService.registerNewUser(applicationUser);
-        assertThrows(ValidationException.class, () -> userService.deleteAsAdminUser(ADMIN_USER,ADMIN_USER));
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(ADMIN_USER, null,
+                AuthorityUtils.createAuthorityList("ROLE_ADMIN", "ROLE_USER")));
+        try {
+            assertThrows(ValidationException.class,
+                () -> userService.deleteAsAdminUser(ADMIN_USER, ADMIN_USER));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
 }

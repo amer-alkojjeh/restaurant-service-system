@@ -12,7 +12,7 @@
 
       <div *ngIf="reservation" class="form-group">
         <label>Reservation started at:</label>
-        <input type="text" class="form-control" disabled [value]="reservation.startDateTime | date:'medium'">
+        <input type="text" class="form-control" disabled [value]="formatReservationStartTime()">
 
         <br>
 
@@ -60,7 +60,7 @@
 
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" (click)="activeModal.dismiss()">Cancel</button>
-      <button type="button" class="btn btn-success" (click)="checkout()">Add</button>
+      <button type="button" class="btn btn-success" (click)="checkout()" [disabled]="checkoutInProgress">Add</button>
     </div>
 
   </div>

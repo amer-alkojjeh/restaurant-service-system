@@ -1,6 +1,7 @@
 package com.spring.restaurant.backend.service;
 
 import com.spring.restaurant.backend.entity.Bill;
+import com.spring.restaurant.backend.repository.BillRepository.BillSummaryProjection;
 import com.spring.restaurant.backend.entity.Purchase;
 import jakarta.xml.bind.ValidationException;
 
@@ -16,6 +17,13 @@ public interface BillService {
     List<Purchase> buyDishes(Bill bill) throws ValidationException;
 
     /**
+     * Execute a checkout with an optional stable request identity.
+     * A successful retry returns its original purchases instead of buying
+     * the same items again. Null preserves existing-client behavior.
+     */
+    List<Purchase> buyDishes(Bill bill, String idempotencyKey) throws ValidationException;
+
+    /**
      * Create a PDF of the bill
      * @param purchases the list of purchases to be included in the bill
      * @param bill the bill object containing details for the PDF
@@ -27,7 +35,7 @@ public interface BillService {
      * Get details of all saved bills
      * @return all saved bills
      */
-    List<Bill> getAllBills();
+    List<BillSummaryProjection> getAllBillSummaries();
 
     /**
      * Get a Bill by invoice id

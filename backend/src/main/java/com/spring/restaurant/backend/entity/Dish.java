@@ -24,7 +24,7 @@ public class Dish {
     private Category category;
 
     @JsonIgnore
-    @OneToMany(cascade = CascadeType.REMOVE, mappedBy = "dish")
+    @OneToMany(mappedBy = "dish")
     private Set<Purchase> purchase;
 
     public Long getId() {

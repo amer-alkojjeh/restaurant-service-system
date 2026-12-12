@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,6 +45,7 @@ public class RestaurantTableEndpoint {
     }
 
     @GetMapping({"", "/"})
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get list of tables")
     public List<RestaurantTableDto> findAll() {
         LOGGER.info("GET " + PATH);
@@ -51,6 +53,7 @@ public class RestaurantTableEndpoint {
     }
 
     @GetMapping(value = "/{id}")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "Get a table by ID")
     public RestaurantTableDto findOne(@PathVariable("id") Long id) {
         LOGGER.info("GET " + PATH + "/{}", id);
@@ -60,7 +63,6 @@ public class RestaurantTableEndpoint {
     @PostMapping
     @Operation(summary = "Add a new table")
     public RestaurantTableDto add(@Valid @RequestBody RestaurantTableDto tableDto) {
-        LOGGER.info("POST " + PATH + " message body: {}", tableDto);
         return restaurantTableMapper.restaurantTableEntityToDto(restaurantTableService.add(restaurantTableMapper.restaurantTableDtoToEntity(tableDto)));
     }
 
@@ -74,7 +76,9 @@ public class RestaurantTableEndpoint {
     @PutMapping
     @Operation(summary = "Update an existing table")
     public RestaurantTableDto update(@Valid @RequestBody RestaurantTableDto tableDto) {
-        LOGGER.info("PUT " + PATH + " message body: {}", tableDto);
+        if (tableDto.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for update.");
+        }
         return restaurantTableMapper.restaurantTableEntityToDto(restaurantTableService.update(restaurantTableMapper.restaurantTableDtoToEntity(tableDto)));
     }
 
@@ -86,9 +90,13 @@ public class RestaurantTableEndpoint {
     }
 
     @PatchMapping
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
     @Operation(summary = "update a tables active status")//TODO: change value maybe?
     public RestaurantTableDto setActive(@Valid @RequestBody RestaurantTableStatusDto partialUpdate) {
-        LOGGER.info("PATCH " + PATH + "message body: {}", partialUpdate);
+        if (partialUpdate.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for status changes.");
+        }
+        LOGGER.info("PATCH " + PATH);
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setActive(restaurantTableMapper.singleFieldRestaurantTableDtoToEntity(partialUpdate)));
     }
@@ -96,7 +104,10 @@ public class RestaurantTableEndpoint {
     @PatchMapping(value = "/coordinates")
     @Operation(summary = "Get all waiters")
     public RestaurantTableDto setCoordinates(@Valid @RequestBody RestaurantTableCoordinatesDto partialUpdate) {
-        LOGGER.info("PATCH " + PATH + "/coordinates message body: {}", partialUpdate);
+        if (partialUpdate.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Table ID is required for coordinate changes.");
+        }
+        LOGGER.info("PATCH " + PATH + "/coordinates");
         return restaurantTableMapper.restaurantTableEntityToDto(
             restaurantTableService.setCoordinates(restaurantTableMapper.restaurantTableCoordinatesDtoToEntity(partialUpdate)));
     }
@@ -106,15 +117,12 @@ public class RestaurantTableEndpoint {
         method = GET
     )
     @ResponseStatus(HttpStatus.OK)
-    @Operation(summary = "Get all waiters")
+    @Secured({"ROLE_ADMIN", "ROLE_USER"})
+    @Operation(summary = "Suggest available tables for a reservation")
     public List<RestaurantTableDto> findTableSuggestion(@RequestParam(value = "numberOfGuests") Integer numberOfGuests, @RequestParam(value = "idOfReservationToIgnore", required = false) Long idOfReservationToIgnore, @RequestParam(value = "startDateTime") String startDateTime, @RequestParam(value = "endDateTime") String endDateTime) {
 
         LOGGER.info("GET " + PATH + "/");
         LOGGER.info("findTableSuggestion(.)");
-        LOGGER.info("idOfReservationToIgnore{}", idOfReservationToIgnore);
-        LOGGER.info("numberOfGuests: {}", numberOfGuests);
-        LOGGER.info("startDateTime: {}", startDateTime);
-        LOGGER.info("endDateTime: {}", endDateTime);
 
         LocalDateTime start;
         LocalDateTime end;

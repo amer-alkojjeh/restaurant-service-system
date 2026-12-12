@@ -4,6 +4,7 @@ import com.spring.restaurant.backend.entity.Point;
 import com.spring.restaurant.backend.entity.Reservation;
 import com.spring.restaurant.backend.entity.RestaurantTable;
 import com.spring.restaurant.backend.exception.NotFoundException;
+import com.spring.restaurant.backend.exception.DependentDataException;
 import com.spring.restaurant.backend.repository.RestaurantTableRepository;
 import com.spring.restaurant.backend.service.RestaurantTableService;
 import com.spring.restaurant.backend.util.TableSuggestionStrategy;
@@ -53,6 +54,9 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     @Override
     public RestaurantTable add(RestaurantTable restaurantTable) {
         LOGGER.debug("Save table");
+        // The POST route always inserts a new table, regardless of an ID supplied by the caller.
+        restaurantTable.setId(null);
+        restaurantTable.setCenterCoordinates(copyCoordinatesWithoutId(restaurantTable.getCenterCoordinates()));
         return restaurantTableRepository.save(restaurantTable);
     }
 
@@ -61,22 +65,30 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     public RestaurantTable update(RestaurantTable updatedTable) {
         Long id = updatedTable.getId();
         LOGGER.debug("update table with id {}", id);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
+        RestaurantTable tableFound = findTableForUpdate(id);
+        if (!Objects.equals(tableFound.getActive(), updatedTable.getActive())) {
+            throw new DependentDataException(
+                "Table active status must be changed through the dedicated status endpoint.");
+        }
         tableFound.setTableNum(updatedTable.getTableNum());
         tableFound.setSeatCount(updatedTable.getSeatCount());
         tableFound.setPosDescription(updatedTable.getPosDescription());
         tableFound.setActive(updatedTable.getActive());
-        tableFound.setCenterCoordinates(updatedTable.getCenterCoordinates());
+        tableFound.setCenterCoordinates(copyCoordinatesWithoutId(updatedTable.getCenterCoordinates()));
         return restaurantTableRepository.save(tableFound);
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         LOGGER.debug("delete table with id {}", id);
-        //TODO: decide if there should be another two delete methods: "safe" and regular delete
-        /*Long reservationsInFutureUsingTable = restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id);
-        if (restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id) >= 1L)
-            throw new DependentDataException("Delete failed: There are still bookings for this table in the future!");*/
+        findTableForUpdate(id);
+
+        if (restaurantTableRepository.countReservationsForTable(id) > 0) {
+            throw new DependentDataException(
+                "Cannot delete table: reservation history references this table. Deactivate it instead.");
+        }
+
         restaurantTableRepository.deleteById(id);
     }
 
@@ -86,17 +98,40 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Long id = partialUpdate.getId();
         Boolean active = partialUpdate.getActive();
         LOGGER.debug("set active of table with id {} to {}", id, active);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
-        if (!partialUpdate.getActive() && restaurantTableRepository.findReservationsForTableWithIdIEndingInFuture(id) >= 1L) {
-            //TODO: decide if there should be two deactivate methods: "safe" and regular deactivate (latter deleting all assigned tables)
-            //throw new DependentDataException("Cannot deactivate table: There are still bookings for this table in the future!");
-            List<Long> reservationIds = restaurantTableRepository.findReservationIdsOfReservationsInFutureForTableWithId(id);
-            if (!reservationIds.isEmpty()) {
-                for(Long resId : reservationIds) reservationService.deleteReservationById(resId);
+        RestaurantTable tableFound = findTableForUpdate(id);
+        if (!partialUpdate.getActive()) {
+            List<Long> reservationIds =
+                restaurantTableRepository.findReservationIdsOfReservationsInFutureForTableWithId(id);
+
+            // A reservation spanning several tables must not disappear merely because
+            // one of its tables is deactivated. Reject the operation before deleting
+            // ANY reservations, so callers can reassign or cancel the booking explicitly.
+            for (Long reservationId : reservationIds) {
+                Reservation reservation = reservationService.findOne(reservationId);
+                if (reservation.getRestaurantTables().size() > 1) {
+                    throw new DependentDataException(
+                        "Cannot deactivate table: a future reservation uses multiple tables. "
+                            + "Reassign or cancel that reservation first.");
+                }
+            }
+
+            // Preserve the established behavior for reservations involving this table alone.
+            for (Long reservationId : reservationIds) {
+                reservationService.deleteReservationById(reservationId);
             }
         }
         tableFound.setActive(active);
         return restaurantTableRepository.save(tableFound);
+    }
+
+
+    private RestaurantTable findTableForUpdate(Long id) {
+        List<RestaurantTable> lockedTables = restaurantTableRepository.findAllByIdInForUpdate(
+            Collections.singletonList(id));
+        if (lockedTables.isEmpty()) {
+            throw new NotFoundException(String.format("Could not find table with id %s", id));
+        }
+        return lockedTables.get(0);
     }
 
     @Override
@@ -136,26 +171,40 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
     }
 
     @Override
+    @Transactional
     public RestaurantTable clone(Long id) {
-        Optional<RestaurantTable> tableOptional = restaurantTableRepository.findById(id);
-        if (tableOptional.isPresent()) {
-            RestaurantTable tableFound = tableOptional.get();
-            RestaurantTable tableClone = RestaurantTable.RestaurantTableBuilder.aTable()
-                .withActive(tableFound.getActive())
-                .withPosDescription(tableFound.getPosDescription())
-                .withSeatCount(tableFound.getSeatCount())
-                .build();
+        // Acquire the PostgreSQL table-write lock before reading either the source
+        // or a free table number. The lock is held until this transaction commits.
+        restaurantTableRepository.lockTableNumberAllocation();
 
-            for (long tableNum = tableFound.getTableNum() + 1; tableNum < Long.MAX_VALUE; tableNum++) {
-                if (restaurantTableRepository.findNumberOfTablesWithTableNum(tableNum) == 0) {
-                    tableClone.setTableNum(tableNum);
-                    break;
-                }
+        RestaurantTable tableFound = restaurantTableRepository.findById(id)
+            .orElseThrow(() -> new NotFoundException(
+                String.format("Clone failed: No table with supplied ID %s was found!", id)));
+
+        long candidate = tableFound.getTableNum();
+        Long availableNumber = null;
+        while (candidate < Long.MAX_VALUE) {
+            candidate++;
+            if (restaurantTableRepository.findNumberOfTablesWithTableNum(candidate) == 0L) {
+                availableNumber = candidate;
+                break;
             }
-            //actually I could throw a custom exception if there was no free tableNum available, but this scenario is practically impossible
-            return restaurantTableRepository.save(tableClone);
         }
-        else throw new NotFoundException(String.format("Clone failed: No table with supplied ID %s was found!", id));
+        if (availableNumber == null) {
+            throw new DependentDataException(
+                "Cannot clone table: no higher table number is available.");
+        }
+
+        RestaurantTable tableClone = RestaurantTable.RestaurantTableBuilder.aTable()
+            .withTableNum(availableNumber)
+            .withActive(tableFound.getActive())
+            .withPosDescription(tableFound.getPosDescription())
+            .withSeatCount(tableFound.getSeatCount())
+            .build();
+
+        tableClone.setCenterCoordinates(
+            copyCoordinatesWithoutId(tableFound.getCenterCoordinates()));
+        return restaurantTableRepository.save(tableClone);
     }
 
     @Override
@@ -164,10 +213,17 @@ public class SimpleRestaurantTableService implements RestaurantTableService {
         Long id = partialUpdate.getId();
         Point coordinates = partialUpdate.getCenterCoordinates();
         LOGGER.debug("set coordinates of table with id {} to {}", id , coordinates);
-        RestaurantTable tableFound =  restaurantTableRepository.getOne(id);
-        tableFound.setCenterCoordinates(coordinates);
+        RestaurantTable tableFound = findTableForUpdate(id);
+        tableFound.setCenterCoordinates(copyCoordinatesWithoutId(coordinates));
         return restaurantTableRepository.save(tableFound);
     }
 
 
+    /**
+     * Coordinates are value input, not a reference to an existing persisted Point.
+     * Never cascade a caller-controlled nested ID into an existing Point record.
+     */
+    private static Point copyCoordinatesWithoutId(Point coordinates) {
+        return coordinates == null ? null : new Point(coordinates.getX(), coordinates.getY());
+    }
 }

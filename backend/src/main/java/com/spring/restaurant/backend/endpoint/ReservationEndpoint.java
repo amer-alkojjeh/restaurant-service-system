@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,7 +28,7 @@ import static org.springframework.web.bind.annotation.RequestMethod.GET;
 @RestController
 @RequestMapping(ReservationEndpoint.BASE_URL)
 @Tag(name = "Reservation")
-@Secured("ROLE_ADMIN")
+@Secured({"ROLE_ADMIN", "ROLE_USER"})
 @Slf4j
 public class ReservationEndpoint {
 
@@ -61,8 +62,6 @@ public class ReservationEndpoint {
 
         LOGGER.info("GET " + BASE_URL);
         LOGGER.info("findByStartAndEndDateTime(.)");
-        LOGGER.info("startDateTime: {}", startDateTime);
-        LOGGER.info("endDateTIme: {}", endDateTime);
 
         LocalDateTime start;
         LocalDateTime end;
@@ -90,7 +89,9 @@ public class ReservationEndpoint {
     @PutMapping
     @Operation(summary = "Update an existing reservation")
     public ReservationDto update(@Valid @RequestBody ReservationDto reservationDto) {
-        LOGGER.info("PUT " + BASE_URL + " message body: {}", reservationDto);
+        if (reservationDto.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reservation ID is required for update.");
+        }
         Reservation reservation = reservationMapper.reservationDtoToReservation(reservationDto);
         return reservationMapper.reservationToReservationDto(reservationService.updateReservation(reservation));
     }
@@ -101,7 +102,6 @@ public class ReservationEndpoint {
     public ReservationDto createReservation(@RequestBody ReservationDto reservationDto) {
 
         LOGGER.info("POST " + BASE_URL);
-        LOGGER.info(reservationDto.toString());
         Reservation reservationToCreate = reservationMapper.reservationDtoToReservation(reservationDto);
         Reservation createdReservation;
 
@@ -123,7 +123,7 @@ public class ReservationEndpoint {
                                        @RequestParam(required = false) String startDateTime,
                                        @RequestParam(required = false) String endDateTime,
                                        @RequestParam(required = false) Long tableNum) {
-        LOGGER.info("GET " + BASE_URL + "/filter?guestName={}&startDateTime={}&endDateTime={}&tableNum={}", guestName, startDateTime, endDateTime, tableNum);
+        LOGGER.info("GET {}/filter", BASE_URL);
 
         List<Reservation> filteredReservations = reservationService.search(guestName, startDateTime, endDateTime, tableNum);
         return reservationMapper.reservationToReservationDto(filteredReservations);

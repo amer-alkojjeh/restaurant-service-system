@@ -4,10 +4,10 @@ import { Dish } from './dish';
 export class Bill {
   constructor(
     public id: number,
-    public invoiceId: number,
+    public invoiceId: string | null,
     public pdf: string,
     public totalCost: number,
-    public paidAt: Date,
+    public paidAt: string,
     public user: ApplicationUser,
     public dishes: Dish[],
     public reservationStartedAt: string,

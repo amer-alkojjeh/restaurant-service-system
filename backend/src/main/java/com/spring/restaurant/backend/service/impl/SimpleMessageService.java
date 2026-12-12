@@ -39,7 +39,7 @@ public class SimpleMessageService implements MessageService {
 
     @Override
     public Message publishMessage(Message message) {
-        LOGGER.debug("Publish new message {}", message);
+        LOGGER.debug("Publish new message");
         message.setPublishedAt(LocalDateTime.now());
         return messageRepository.save(message);
     }

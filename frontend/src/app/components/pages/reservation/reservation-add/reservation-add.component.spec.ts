@@ -8,7 +8,7 @@ describe('ReservationAddComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ ReservationAddComponent ]
+      imports: [ ReservationAddComponent ]
     })
     .compileComponents();
   }));

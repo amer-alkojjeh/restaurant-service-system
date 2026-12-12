@@ -51,7 +51,7 @@ public class UserEndpoint {
             List<ApplicationUser> applicationUsers = userService.getAllWaiters();
             List<UserRegisterDto> userRegisterDtos = new LinkedList<>();
             for (ApplicationUser user : applicationUsers) {
-                userRegisterDtos.add(userMapper.applicationUserToUserRegisterDto(user));
+                userRegisterDtos.add(toSafeUserRegisterDto(user));
             }
             return userRegisterDtos;
         } catch (NotFoundException e) {
@@ -62,7 +62,7 @@ public class UserEndpoint {
     @PutMapping(value = "/changeUserBlockedValue/{id}")
     @ResponseStatus(HttpStatus.OK)
     @Operation(summary = "Change the blocked flag of a user")
-    public int changeUserBlockedValue(@PathVariable("id") Long id, @Valid @RequestBody UserRegisterDto blockedUser) {
+    public int changeUserBlockedValue(@PathVariable("id") Long id, @RequestBody UserRegisterDto blockedUser) {
         LOGGER.info("PUT /api/v1/users/changeUserBlockedValue/{}", id);
         try {
             return userService.updateBlockedById(id, blockedUser.getBlocked());
@@ -70,6 +70,8 @@ public class UserEndpoint {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
@@ -77,7 +79,6 @@ public class UserEndpoint {
     @PostMapping
     @Operation(summary = "Create a new user")
     public void registerNewUser(@RequestBody UserRegisterDto userRegisterDto) {
-        LOGGER.info("POST /api/v1/users body: {}", userRegisterDto);
         try {
             userService.registerNewUser(userMapper.userRegisterToApplicationUser(userRegisterDto));
         } catch (UserExistException | ValidationException e) {
@@ -96,7 +97,7 @@ public class UserEndpoint {
             List<ApplicationUser> applicationUsers = userService.getAllUsers();
             List<UserRegisterDto> userRegisterDtos = new LinkedList<>();
             for (ApplicationUser user : applicationUsers) {
-                userRegisterDtos.add(userMapper.applicationUserToUserRegisterDto(user));
+                userRegisterDtos.add(toSafeUserRegisterDto(user));
             }
             return userRegisterDtos;
         } catch (NotFoundException e) {
@@ -108,32 +109,30 @@ public class UserEndpoint {
     @Operation(summary = "Delete user by E-mail")
     public UserRegisterDto deleteUserAsAdminByEmail(@Valid @PathVariable("email") String userToDelete,
                                                     @RequestParam(value = "userPerformingAction", required = false) String emailAdmin) {
-        LOGGER.info("DELETE /api/v1/users/{}", userToDelete);
+        LOGGER.info("DELETE /api/v1/users/{email}");
 
         try {
             try {
-                return userMapper.applicationUserToUserRegisterDto(userService.deleteAsAdminUser(userToDelete, emailAdmin));
+                return toSafeUserRegisterDto(userService.deleteAsAdminUser(userToDelete, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName()));
             } catch (ValidationException e) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
             }
         } catch (NotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Can't Delete not existing user! No User with giving email matched in database.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User was not found.");
         }
     }
 
     @PutMapping(value = "/{id}/passwordReset")
     @ResponseStatus(HttpStatus.OK)
     @Operation(summary = "Reset password of a user")
-    public int resetUserPassword(@PathVariable("id") Long id, @Valid @RequestBody UserRegisterDto user) {
+    public int resetUserPassword(@PathVariable("id") Long id, @RequestBody UserRegisterDto user) {
         LOGGER.info("PUT /api/v1/users/{}/passwordReset", id);
-        LOGGER.info(user.toString());
         try {
             return userService.updatePassword(id, user.getPassword());
         } catch (NotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), e);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
@@ -141,9 +140,12 @@ public class UserEndpoint {
     @PutMapping
     @Operation(summary = "Update user by Id")
     public void updateUser(@RequestBody ApplicationUserDto user) {
-        LOGGER.info("PUT /api/v1/user" + " message body: {}", user);
+        LOGGER.info("PUT /api/v1/users");
+        if (user == null || user.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A user ID is required.");
+        }
         try {
-            userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user));
+            userService.updateUser(userMapper.applicationUserDtoToApplicationUser(user), user.getAdmin());
         } catch (ValidationException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage(), e);
         }
@@ -157,4 +159,11 @@ public class UserEndpoint {
         ApplicationUser searchResult = userService.findApplicationUserById(id);
         return userMapper.applicationUserToApplicationUserDto(searchResult);
     }
+
+    private UserRegisterDto toSafeUserRegisterDto(ApplicationUser user) {
+        UserRegisterDto dto = userMapper.applicationUserToUserRegisterDto(user);
+        dto.setPassword(null);
+        return dto;
+    }
+
 }

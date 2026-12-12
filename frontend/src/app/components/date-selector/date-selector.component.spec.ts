@@ -8,7 +8,7 @@ describe('DateSelectorComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ DateSelectorComponent ]
+      imports: [ DateSelectorComponent ]
     })
     .compileComponents();
   }));

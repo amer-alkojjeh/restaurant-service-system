@@ -8,7 +8,7 @@ describe('FloorLayoutComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ FloorLayoutComponent ]
+      imports: [ FloorLayoutComponent ]
     })
     .compileComponents();
   }));

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -29,6 +30,7 @@ import static org.junit.Assert.assertTrue;
 // This test slice annotation is used instead of @SpringBootTest to load only repository beans instead of
 // the entire application context
 @DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 @ActiveProfiles("test")
 public class SimpleReservationServiceTest {
@@ -50,8 +52,8 @@ public class SimpleReservationServiceTest {
 
     @BeforeEach
     public void setup() {
-        restaurantTableRepository.deleteAll();
         reservationRepository.deleteAll();
+        restaurantTableRepository.deleteAll();
 
         Validator validator = new Validator();
 
