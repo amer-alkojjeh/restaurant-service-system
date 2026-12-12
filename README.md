@@ -31,8 +31,11 @@ CI-only smoke is retained; no legacy checks are deleted, and no merge to
 
 ## Tech Stack
 
-[![Backend Build](https://img.shields.io/github/actions/workflow/status/amertu/restaurant-service-system/master_restaurant-backend.yml?branch=master&label=backend-build&logo=github)](https://github.com/amertu/restaurant-service-system/actions/workflows/master_restaurant-backend.yml)
-[![Frontend Build](https://img.shields.io/github/actions/workflow/status/amertu/restaurant-service-system/azure-static-web-apps-jolly-coast-0df939010.yml?branch=master&label=frontend-build&logo=github)](https://github.com/amertu/restaurant-service-system/actions/workflows/azure-static-web-apps-jolly-coast-0df939010.yml)
+[![Production Readiness CI](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=master&label=production-readiness-ci&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml)
+[![Backend Azure Deployment](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/master_restaurant-backend.yml?branch=master&label=backend-deployment&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/master_restaurant-backend.yml)
+[![Frontend Azure Deployment](https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/azure-static-web-apps-jolly-coast-0df939010.yml?branch=master&label=frontend-deployment&logo=github)](https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/azure-static-web-apps-jolly-coast-0df939010.yml)
+
+The **production-readiness CI** badge reports build and test results on `master`. The two **Azure deployment** badges track separate, manually triggered deployments; deployment failures do not necessarily indicate failing builds or tests.
 <table style="width:100%; border-collapse: collapse;">
   <thead>
     <tr>
