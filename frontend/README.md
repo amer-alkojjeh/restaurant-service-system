@@ -1,24 +1,31 @@
-# SEPM Group Phase
+# Frontend development
 
-## First Steps
+The Angular frontend contains the restaurant floor plan, reservation workflow, menu, billing, staff administration and announcements.
 
-Navigate to the root folder of the project and execute `npm install`. Based on the *package.json* file, npm will download all required node_modules to run a Angular application.
-Afterwards, execute `npm install -g @angular/cli` to install the Angular CLI globally.
+## Prerequisites
 
-## Development
+Use Node.js 20 and npm for the documented container build. The checked-in frontend [Dockerfile](Dockerfile) uses `node:20-alpine` to build the production bundle.
 
-### Development server
+## Install and run
 
-Run `ng serve` to start the web application. Navigate to `http://localhost:4200/`. The app will automatically reload if you change any of the source files.
+From `frontend/`:
 
-### Code scaffolding
+```bash
+npm ci
+npm start
+```
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+The development server runs at `http://localhost:4200`.
 
-### Build
+The development environment calls `http://localhost:8080/api/v1` directly. Run the backend on port 8080 and allow `http://localhost:4200` in its `CORS_ALLOWED_ORIGINS` setting. The development server does not use the production Nginx API proxy.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory. Use the `--prod` flag for a production build.
+## Build and tests
 
-### Further help
+```bash
+npm run build -- --configuration production
+npm test
+```
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI README](https://github.com/angular/angular-cli/blob/master/README.md).
+The production build uses `/api/v1` as its API base path. The provided [Nginx configuration](nginx.conf) serves Angular assets and proxies API requests to the backend in Docker Compose.
+
+For full-stack startup, use [local setup](../docs/development/local-setup.md). Browser acceptance and repeatable external tests are documented in the [developer verification guide](../docs/architecture/test-framework-developer-verification.md).
