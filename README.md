@@ -5,27 +5,12 @@
 </p>
 
 <p align="center">
-  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-red?style=plastic&logo=openjdk&logoColor=white">
-  <img alt="Spring Boot 3.4.5" src="https://img.shields.io/badge/Spring%20Boot-3.4.5-6DB33F?style=plastic&logo=springboot&logoColor=white">
-  <img alt="Angular 19" src="https://img.shields.io/badge/Angular-19-DD0031?style=plastic&logo=angular&logoColor=white">
-  <img alt="PostgreSQL 15.2" src="https://img.shields.io/badge/PostgreSQL-15.2-4169E1?style=plastic&logo=postgresql&logoColor=white">
-  <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ED?style=plastic&logo=docker&logoColor=white">
-</p>
-
-<p align="center">
   <a href="#core-functionality">Functionality</a> ·
   <a href="#system-architecture">Architecture</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
-## Core functionality
-
-| Reservations | Floor plan | Billing |
-| :---: | :---: | :---: |
-| Create, edit and filter reservations. Validate table availability and overlapping bookings. | Manage table layouts, seating capacity and table assignments. | Record orders, issue invoices, retrieve PDFs and handle repeated checkout requests safely. |
-
-Additional functions: menu administration, user and role management, account blocking and staff announcements.
 
 ## Technology stack
 
