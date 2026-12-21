@@ -8,7 +8,7 @@
 >
 > **Execution principle:** Preserve completed implementation. Before changing code, check the current OCI source and existing test evidence. Do not equate an unchecked item or missing acceptance record with an unimplemented feature. Record **implemented**, **tested**, and **accepted (GO)** separately. Never manufacture work to satisfy an old checklist.
 >
-> **Latest known working position:** Step A core reservation CRUD was implemented and passed disposable E2E testing. Step B remains in progress: B1–B4 are implemented and regression-verified; B5/B6 remain. **A formal, comprehensive Step A GO decision was not documented.** Other A acceptance cases remain unconfirmed; they must not be presented as new defects.
+> **Latest known working position:** Step A core reservation CRUD was implemented and passed disposable E2E testing. Step B B1–B6 are now implemented and regression-verified, including a targeted real-browser conflict-resolution journey (**Step B GO**). **A formal, comprehensive Step A GO decision was not documented.** Other A acceptance cases remain unconfirmed; they must not be presented as new defects.
 
 ## 1. Practical working sequence
 
@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | **Preparation — Protected verification infrastructure** | Ensure backend, frontend and disposable API/browser regression tests run safely on existing OCI infrastructure. Preserve persistent database volumes and application slots. | Substantial work completed; test runs recorded below. |
 | **A — Reservations** | Correct and verify existing Add/Edit/Details/Cancel/Delete workflows, booking without saved Floorplan, form state, selection, filtering and lifecycle. | Core Create/Edit/Delete workflows implemented and E2E tested; exhaustive A acceptance not established. |
-| **B — Tables and availability** | Service boundaries, backend availability and suggestions, null-coordinate handling, safe table lifecycle and frontend response. | **B1–B4 verified**; B5/B6 remain. |
+| **B — Tables and availability** | Service boundaries, backend availability and suggestions, null-coordinate handling, safe table lifecycle and frontend response. | **GO — B1–B6 implemented and verified on disposable backend, Angular and E2E runs (21 Dec 2026).** |
 | **C — Floorplan** | Restore graphical editing, Save, serialization, reload, table identity and positioning; dispose graphical resources correctly. | Full acceptance not established. |
 | **D — Shared API contracts** | Align Angular and Spring Boot DTOs, table identity, time, validation and errors. | Reservation POST mapping corrected; broader contract status not established. |
 | **E — Users / Authentication / Dishes / Messages** | Repair identified feature-specific authorization, UI-state and error handling problems. | Authenticated admin/waiter reservation workflows exercised; feature-specific acceptance not established. |
@@ -68,8 +68,8 @@
 | **B2** | Centralize authoritative availability and table suggestions in the reservation/backend capability; preserve API compatibility. | **Implemented and regression-verified:** reservation service now computes available IDs and suggestions; table service delegates to its interface, preserving the `/api/v1/tables` suggestion endpoint. |
 | **B3** | Handle geometric suggestions safely when table coordinates are absent. | **Implemented in inspected code:** comparator uses stable fallback for null coordinates. |
 | **B4** | Prevent table deactivation from silently deleting future reservations. | **GO — verified:** backend rejects conflicts without deleting bookings; 238/238 backend PostgreSQL tests and 27/27 fresh-build E2E pass. |
-| **B5** | Require explicit reassignment/cancellation on affected future bookings; define conflict behavior. | **Partial:** multi-table conflicts rejected, but single-table booking loss remains. |
-| **B6** | Return a defined deactivation-impact response so Angular does not independently coordinate booking rules. | **Not established in inspected implementation.** |
+| **B5** | Require explicit reassignment/cancellation on affected future bookings; define conflict behavior. | **GO:** all affected future bookings block deactivation; HTTP 409 returns exact impact IDs; no booking is implicitly cancelled or reassigned. |
+| **B6** | Return a defined deactivation-impact response so Angular does not independently coordinate booking rules. | **GO:** structured JSON conflict and read-only impact endpoint; Angular conflict modal and resolution page rely on backend reservation IDs. |
 
 **Additional completed evidence:**
 - PostgreSQL-backed concurrent booking tests passed for same-table contention, overlapping multi-table reservations and independent tables; OCI local commit `4468c506f0347cdb96c107fcffc23034a41b7110`.
@@ -189,8 +189,23 @@
 - Fresh-build E2E `restaurant-test-e2e 706ad2c142994588b7aa6d9424e166be`: OCI job `e3a475c1812543658d2e6ddc65257c41`, disposable run `tfas-86260a303a988057`, **27/27 passed, exit 0**. Private PostgreSQL readiness and Flyway checks passed; scoped disposable cleanup verified.
 - **B1/B2 verdict:** Implemented and passed the project regression gates. Follow-up contract work in B5/B6 remains. The application source changes are still local to the OCI workspace; neither live app slots nor persistent DB volumes were modified, and no application Git push/deployment occurred.
 
+## 9E. B5/B6 implementation and Step B acceptance — 21 December 2026
+
+**Change:** The backend owns table-deactivation impact. `SimpleRestaurantTableService.setActive` rejects any future linked reservation without deletion, raising the typed `TableDeactivationConflictException`; `GlobalExceptionHandler` returns JSON HTTP **409** with `code: TABLE_DEACTIVATION_CONFLICT`, `message`, `tableId`, sorted distinct `reservationIds`, and `affectedReservationCount`. A read-only `GET /api/v1/tables/{id}/deactivation-impact` returns current impact without mutating state.
+
+**Angular integration:** `TableComponent` attempts the authoritative backend status change and displays the structured conflict impact instead of pre-filtering reservations by dates/table number. The deactivation modal no longer claims or offers automatic cancellation, shows affected reservation IDs, and links to the existing resolution page. For deactivation, the resolution page loads current impact by table ID and retrieves each identified reservation, then continues to use existing explicit edit/delete booking modals. The final deactivation attempt re-checks impact on the server. No novel reassignment mechanism or automatic booking modification was introduced.
+
+**Verification:**
+- PostgreSQL-backed complete `restaurant-test-java`: OCI job `0d933c1fac794feba23bc9532315c520`, **239 tests, zero failures/errors/skips**, including read-only impact and HTTP 409 contract/preservation assertions.
+- Dedicated headless Angular `restaurant-test-angular`: OCI job `216560f3e3744a6d9471ea71f1505ae9`, **65/65 passed**, including tests that the conflict modal displays backend reservation IDs and cannot initiate automatic cancellation.
+- Offline fresh backend/frontend image build: OCI job `055b3287831f419786481b2608463e22`, revision `b9f74a85192a1b06a12070ed161588e1f7cf6cf4128be8b2bfe827502a44856d`.
+- Initial existing fresh-build E2E: OCI job `751e62c457744913b6a2bba315ea735b`, **27/27 passed**.
+- Added real-browser journey `tests/external/browser/test_table_deactivation.py` using an independently created disposable future multi-table booking. Early Selenium attempts encountered pointer interception because the browser clicked while smooth scrolling had not finished; amended test to scroll instantly and wait until the toggle is visible. This changed **only test interaction timing**, not application logic.
+- Final targeted + full browser/API E2E `restaurant-test-e2e 055b3287831f419786481b2608463e22`: OCI job `a5504658efcb4a8887b782f3a2a85a70`, disposable run `tfas-4748db44d390320d`, **28/28 passed, exit 0**. Verified browser conflict message, server impact ID, navigation to the resolution page, and persisted booking/table unchanged. Private PostgreSQL/Flyway/database marker checks passed; scoped disposable cleanup verified.
+- **Decision: Step B GO — B1/B2/B3/B4/B5/B6 regression and integration acceptance achieved against fresh isolated build.** This is **not deployment acceptance**. No live application slot was modified, no persistent volume touched and no application source changes committed or pushed; only working-plan documentation was updated on GitHub.
+
 ## 10. Next practical action
 
-**Continue B5/B6** on the existing branch: define an explicit table-deactivation conflict/impact contract and ensure Angular interprets it without duplicating booking rules. B1/B2/B3/B4 changes are implemented and covered by PostgreSQL regression and fresh-build E2E; do not reopen them without new evidence.
+**Step B GO. Continue to Step C (Floorplan)** after reviewing existing code and prior test evidence: canvas save/reload/geometry, persistent table IDs and Fabric resource lifecycle. Do not repeat already verified B changes or prematurely reopen A. Keep source changes in OCI workspace until an explicit source commit/push is requested.
 
 **Do not reopen A or introduce a new implementation phase solely because today's replacement checklist marked an old task unchecked.**
