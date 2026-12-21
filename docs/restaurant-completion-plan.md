@@ -158,6 +158,16 @@
 - **Scoped disposable cleanup verified** by runner. Live application slots and persistent volumes were not used.
 - **B4 acceptance: NO-GO;** do not treat 25 passing tests as B4 acceptance, and do not claim today's change passed the PostgreSQL-backed suite.
 
+## 9B. Rebuild and E2E retry — 21 December 2026
+
+- Investigated current Angular source (`frontend/src/app/services/reservation.service.ts`): `createReservation` sends POST to the base URI **without trailing slash**. Current Spring `ReservationEndpoint.java` maps both slash and no-slash POST.
+- Found old workspace build `frontend/dist/spring-frontend/main.js` from **18 December** containing the obsolete `reservationBaseUri + "/"`.
+- Successfully rebuilt Angular with `npm run build -- --configuration production` in isolated `node` profile, job `0f4c7462da0d4ac98f19bde967199aed`; output `main.007cb64f025f94fe.js` confirmed to send `post(this.reservationBaseUri,e)` without trailing slash. This rebuilt local build artifact is **not deployed**.
+- Reran dedicated `restaurant-test-e2e`: OCI job `99f8fd423d394377ae38baceaa331faf`, disposable run `tfas-8e0d7fdd9b55998f`. **25 passed, 2 failed**, same admin/waiter reservation-creation browser tests with POST `/api/v1/reservations/` → HTTP 405. Runner diagnostics still show obsolete JavaScript `post(this.reservationBaseUri+"/",e)`.
+- **Conclusion supported by evidence:** The dedicated E2E runner does **not** consume the just-rebuilt frontend artifact in the approved workspace. Its exact source/image selection remains unverified. Repeating the same runner command or modifying correct reservation source is not an appropriate fix.
+- Dedicated runner reported **scoped disposable cleanup verified**. No live slots or persistent database volumes touched.
+- **Status:** B4 code corrected and database-independent tests pass, but **B4 integration GO remains blocked** until the runner is pointed at a verified fresh frontend/backend release and affected table-deactivation tests run against disposable PostgreSQL.
+
 ## 10. Next practical action
 
 **Continue B.** The current inspected backend deactivation path still deletes future single-table reservations, contradicting B acceptance. Change that behavior only with focused negative regression evidence and preserved booking history, then finish the remaining service/response obligations.
