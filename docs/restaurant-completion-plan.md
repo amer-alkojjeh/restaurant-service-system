@@ -4,7 +4,9 @@
 >
 > **Purpose:** Complete the existing Restaurant Service System; preserve its original user workflows; correct confirmed functional and architectural defects; establish reliable verification and delivery readiness.
 >
-> **Status:** IN PROGRESS — no application or release GO has been granted. Tasks below are requirements, not claims that everything remains broken. A checkbox is checked only after complete acceptance evidence has been independently reviewed; earlier local passes are recorded under [Verified evidence](#verified-evidence-currently-available).
+> **Status:** IN PROGRESS — **0 of 6 component groups accepted**. Some individually verified tasks are checked below; all incomplete or partially tested requirements remain open. No application or release GO has been granted.
+>
+> **Evidence boundary:** Checked tasks with an OCI run/commit were verified in the **persistent OCI working copy / disposable test environment**. The associated local application commits have **not** been pushed to this GitHub branch. Therefore a checked test is **not proof** that the corresponding fix is available in GitHub or deployed. Component acceptance additionally requires complete requirements, architecture and regression verification.
 
 ## Scope and completion definition
 
@@ -24,12 +26,14 @@ Complete the **existing** Angular → Spring Boot → PostgreSQL application, no
 
 **Required work**
 - [ ] Preserve the existing **Add / Edit / Details** modal and interaction model, including guest name, number of guests, date, start/end times, table selection, Cancel and Add/Save actions. Confirm Delete and cancellation behavior in the surrounding existing workflow.
-- [ ] Remove mandatory `getLayoutWithId(1)` from booking; provide a working table-list fallback when no Floorplan exists.
+- [x] **Verified locally:** Reservations can be created, edited and deleted through real browser workflows on a disposable database without a saved Floorplan (27/27 E2E run `164e735c9d214a61a9eb3f4eba1c379e`; local code only).
+- [ ] Complete acceptance of the original modal's table-list fallback and all Add/Edit/Details/Cancel/Delete, failure and lifecycle paths without a Floorplan, including architectural removal of the mandatory `getLayoutWithId(1)` coupling.
 - [ ] Replace file-level `let component` with instance-safe event handling.
 - [ ] Apply form values before triggering availability recalculations; correct first and subsequent RxJS filter emissions.
 - [ ] Replace the one-millisecond clock refresh with a controlled interval and cleanup; dispose of subscriptions, canvas handlers and timers on modal close.
 - [ ] Distinguish selected, suggested, reserved and inactive table states; retain form and selections after unsuccessful submissions.
-- [ ] Verify Add, Edit, Details, Cancel and Delete in real browser workflows, with/without layout and with validation/conflict/failure cases.
+- [x] **Verified locally:** Administrator and waiter **Add/Edit/Delete** browser CRUD scenarios passed in an owner-verified disposable run (`164e735c9d214a61a9eb3f4eba1c379e`, 27/27 total E2E).
+- [ ] Verify **Details, Cancel**, remaining validation/conflict/failure paths and workflows **with an existing saved layout**; review full modal lifecycle behavior.
 
 **Acceptance:** Existing modal remains intact; booking works without Floorplan; all user workflows and error recovery work; selection/availability is correct; no UI state leaks or unwanted dependencies.
 
@@ -41,7 +45,8 @@ Complete the **existing** Angular → Spring Boot → PostgreSQL application, no
 - [ ] Make distance/geometric suggestions safe when coordinates are missing, with results consistent with booking validation.
 - [ ] Prevent table deactivation from silently deleting future reservations. Reject an unsafe deactivation pending explicit reassignment or cancellation.
 - [ ] Return a defined deactivation-impact response so Angular does not independently implement booking rules.
-- [ ] Verify table capacity, conflicting/overlapping intervals, multi-table scenarios, simultaneous booking and deletion/deactivation effects using isolated PostgreSQL-backed tests and browser/API cases.
+- [x] **Verified locally:** PostgreSQL-backed contention tests passed for simultaneous same-table requests, overlapping multi-table requests and independent-table requests (commit `4468c506f0347cdb96c107fcffc23034a41b7110`; backend suite passing).
+- [ ] Complete capacity/suggestion/interval validation matrix and prove deletion/deactivation impact and history protection; previous contention tests do **not** verify the deactivation requirement.
 
 **Acceptance:** No reservation is lost silently; table lifecycle rules and suggestions match authoritative booking validation; backend capabilities have consistent ownership and explicit contracts.
 
@@ -73,7 +78,8 @@ Complete the **existing** Angular → Spring Boot → PostgreSQL application, no
 - [ ] Standardize reservation time ranges and Europe/Vienna date handling.
 - [ ] Standardize validation, authorization failures, structured API errors and client-side error interpretation.
 - [ ] Specify empty responses and absent optional visualization data without impacting booking functionality.
-- [ ] Verify frontend/backend DTO compatibility and contract regressions at affected API boundaries.
+- [x] **Verified locally:** Reservation POST endpoint mapping regression and corresponding browser/API reservation creation succeeded in disposable tests (local corrections; 27/27 E2E).
+- [ ] Verify **full** frontend/backend DTO compatibility, schema/time/error handling and backward-compatibility regressions at the affected API boundaries.
 
 **Acceptance:** Clients and server agree on identity, data types, time, errors and optional data; API migration preserves supported existing workflows.
 
@@ -86,7 +92,8 @@ Complete the **existing** Angular → Spring Boot → PostgreSQL application, no
 - [ ] **Dishes:** update feature state after creation without forcing full application reload.
 - [ ] **Messages:** clear input only after the asynchronous create operation succeeds; retain the message on failure.
 - [ ] **Shared errors:** normalize error presentation instead of assuming a fixed nested error shape; provide meaningful, human-readable UI errors.
-- [ ] Verify administrator/waiter permissions, blocked/invalid sessions, form errors and actual authenticated UI flows.
+- [x] **Verified locally:** Administrator and waiter authenticated browser login and reservation CRUD flows executed successfully on disposable test data (27/27 E2E run `164e735c9d214a61a9eb3f4eba1c379e`).
+- [ ] Verify remaining permissions, blocked/invalid sessions, form errors and all other authenticated feature/UI flows.
 
 **Acceptance:** Correct authorized behavior, consistent role-aware UI and backend security, retained data after failures, no unnecessary reload or new cross-feature dependencies.
 
@@ -96,8 +103,10 @@ Complete the **existing** Angular → Spring Boot → PostgreSQL application, no
 - [ ] Preserve the existing `BillingAddComponent` checkout modal, dish selection, quantities and idempotent billing semantics.
 - [ ] Replace passing the full reservation object with **minimal billing context**; coordinate the modal transition at the top-level workflow, not through reservation-form internals.
 - [ ] Verify identical idempotency key **and request body** across retries, including concurrent duplicates.
-- [ ] Verify authoritative catalogue pricing (never trust client-supplied prices), totals, rounding and invoice number integrity.
-- [ ] Verify stored invoice records, invoice PDF generation/content and retrieval, with access-control checks.
+- [x] **Verified locally:** Server-authoritative catalogue price check: forged client 0.01 price did not alter 2 × €12.50 = €25.00 persisted invoice total (backend test `BillEndpointTest.clientSuppliedDishPriceCannotChangePersistedInvoiceTotalOrPdf`, 236/236 suite, job `1f7ff3b582e64eb195809f7bd257833a`).
+- [ ] Complete independently traceable verification of rounding, invoice-number integrity and all relevant totals/currencies beyond the targeted pricing regression.
+- [x] **Verified locally:** Persisted invoice/PDF byte identity and extracted PDF text (invoice number, catalog dish, VAT label and `25.00 EUR`) passed in 236/236 backend suite, job `1f7ff3b582e64eb195809f7bd257833a`, local commit `e8ab3d72ad8afe4425f22cb8fe2a64112321d011`.
+- [ ] Verify full PDF visual/layout rendering, invoice retrieval permissions and remaining invoice access/error scenarios.
 - [ ] Verify complete reservation-to-checkout browser workflow, retry/failure recovery, invoice visibility and authorization.
 
 **Acceptance:** Checkout works end-to-end through existing UI and backend, preserving correct totals, idempotency and invoice data, without unnecessary coupling to reservation implementation.
@@ -154,6 +163,20 @@ Delivery work is **not another component plan** and must not be confused with A�
 - [ ] Update component documentation to match verified current behavior and contracts.
 - [ ] Capture genuine, representative application screenshots after visual acceptance; avoid credentials or personal data.
 - [ ] Preserve reproducible setup/test instructions, decisions, known limitations and operational handover evidence.
+
+## Current completion assessment
+
+| Scope | Verified progress | Acceptance |
+| --- | --- | --- |
+| **A — Reservations** | No-Floorplan reservation creation/edit/delete; admin/waiter disposable browser CRUD | **OPEN** — remaining modal, Details/Cancel, resource/architecture checks |
+| **B — Tables** | Concurrent same-table/multi-table/independent booking tests | **OPEN** — deactivation safeguard, suggestions and service interfaces |
+| **C — Floorplan** | No completed editor Save/reload acceptance evidence | **OPEN** |
+| **D — API contracts** | Reservation POST mapping/API creation regression | **OPEN** — canonical DTO/time/error contracts |
+| **E — Other modules** | Admin/waiter authenticated test flows | **OPEN** — module-specific UI and authorization requirements |
+| **F — Billing** | Authoritative pricing and persisted invoice PDF text/bytes | **OPEN** — checkout integration, context decoupling and complete acceptance |
+| **Cross-cutting** | 236/236 isolated backend and 27/27 disposable E2E passed in recorded runs | **OPEN** — full architecture, migration/recovery, staging and delivery gates |
+
+**Status semantics:** `[x]` marks a **specific, locally verified result**, not acceptance of an entire component and not evidence that local code changes are published. `[ ]` identifies outstanding verification or correction. No phase should be declared GO from this table alone.
 
 ## Verified evidence currently available
 
