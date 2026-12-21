@@ -80,6 +80,9 @@
 - Updated four existing `RestaurantTableEndpointTest` cases that incorrectly expected future booking deletion; expectations now require HTTP 409, active table unchanged, and reservations preserved. Existing multi-table negative test also expects the new conflict message.
 - Added isolated unit regression tests for conflicting future bookings and successful deactivation without future bookings.
 - Focused unit suite `SimpleRestaurantTableServiceTest`: **11/11 passed**, OCI job `ffa6e11b49a44d4c97c1abe0c99538f6`.
+- Additional database-independent regression on the changed OCI source: **18/18 passed across four test classes** (`SimpleRestaurantTableServiceTest` 11; `TableComparatorByEuclidianDistanceToReferencePointTest` 3; `PointTest` 3; `ReservationEndpointMappingTest` 1). Maven command's post-test reporting helper failed because `python3` is absent from the Java tool container; Surefire XML was subsequently read directly. Maven test execution itself passed.
+- The OCI isolated execution containers have **no PostgreSQL server or Docker/Podman binary**; both table endpoint integration and broader Spring integration suites fail at application-context/database initialization, **before tests execute**. Verification therefore remains blocked and cannot be treated as a code failure or as a passing full regression.
+- OCI jobs: pure suite `910fc07fb93943a7bfcd78beeb15b0c5`; report verification `6a1e5390e9ad492587b6fe293c929be8`.
 - Integration attempt via offline Maven **blocked before tests**: no PostgreSQL server at `localhost:5432`, OCI job `870e541b8de443118f12f58e62721489`. The current change has **not** passed full PostgreSQL-backed regression or browser acceptance.
 - **B4 status: code implemented; acceptance pending isolated PostgreSQL integration and full regression.** B1/B2/B5/B6 remain outstanding. Preserve application slots and persistent volumes; do not deploy, push or declare GO.
 
