@@ -75,7 +75,15 @@
 - PostgreSQL-backed concurrent booking tests passed for same-table contention, overlapping multi-table reservations and independent tables; OCI local commit `4468c506f0347cdb96c107fcffc23034a41b7110`.
 - `TableComparatorByEuclidianDistanceToReferencePoint` explicitly handles missing coordinates and stable fallback order.
 
-**Immediate B work from inspection:** Correct unsafe single-table deactivation, then align service ownership and API response/Angular behavior, with regression cases proving reservations cannot disappear without explicit cancellation or reassignment.
+**B4 implementation update — 21 December 2026 (OCI workspace, not yet published):**
+- In `SimpleRestaurantTableService.setActive()`, reject deactivation if **any future reservation** uses the table; do not call reservation deletion.
+- Updated four existing `RestaurantTableEndpointTest` cases that incorrectly expected future booking deletion; expectations now require HTTP 409, active table unchanged, and reservations preserved. Existing multi-table negative test also expects the new conflict message.
+- Added isolated unit regression tests for conflicting future bookings and successful deactivation without future bookings.
+- Focused unit suite `SimpleRestaurantTableServiceTest`: **11/11 passed**, OCI job `ffa6e11b49a44d4c97c1abe0c99538f6`.
+- Integration attempt via offline Maven **blocked before tests**: no PostgreSQL server at `localhost:5432`, OCI job `870e541b8de443118f12f58e62721489`. The current change has **not** passed full PostgreSQL-backed regression or browser acceptance.
+- **B4 status: code implemented; acceptance pending isolated PostgreSQL integration and full regression.** B1/B2/B5/B6 remain outstanding. Preserve application slots and persistent volumes; do not deploy, push or declare GO.
+
+**Immediate B work:** Run the corrected table lifecycle integration tests in a fresh owned disposable PostgreSQL environment, then full regression. Once proven, finish service ownership and deactivation-impact API/Angular work.
 
 **Acceptance:** No silent reservation loss on table lifecycle changes. Availability checks and suggestions agree with backend booking validation. Protect existing customer and historical data.
 
