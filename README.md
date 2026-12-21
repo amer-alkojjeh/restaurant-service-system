@@ -1,192 +1,34 @@
-# Restaurant Service System
+<h1 align="center">Service Operations Management System</h1>
 
-> **Single source of truth — application completion and delivery plan**
->
-> **Purpose:** Complete the existing Restaurant Service System; preserve its original user workflows; correct confirmed functional and architectural defects; establish reliable verification and delivery readiness. This README is the sole active work plan. **GitHub issues are not the work queue or an alternative specification.** The detailed historical issues may remain archived for traceability, but all requirements needed to complete the project are stated here.
->
-> **State:** IN PROGRESS — no application or release GO has been granted. Tasks below are requirements, not claims that everything remains broken. A checkbox is checked only after complete acceptance evidence has been independently reviewed; earlier local passes are recorded under [Verified evidence](#verified-evidence-currently-available).
+<p align="center">
+  <a href="https://github.com/amer-alkojjeh/restaurant-service-system/actions/workflows/production-readiness-ci.yml?query=branch%3Adeployment%2Fproduction-readiness"><img alt="Development CI" src="https://img.shields.io/github/actions/workflow/status/amer-alkojjeh/restaurant-service-system/production-readiness-ci.yml?branch=deployment%2Fproduction-readiness&label=Development%20CI&labelColor=24292F&logo=githubactions&logoColor=FFFFFF&style=flat-square"></a>
+</p>
 
-## Scope and completion definition
+<p align="center">
+  <a href="#core-functionality">Functionality</a> ·
+  <a href="#system-architecture">Architecture</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
-Complete the **existing** Angular → Spring Boot → PostgreSQL application, not rebuild it. The application is done only when all six component groups **A–F** meet their functional, integration and architectural acceptance criteria and the mandatory [engineering and system-wide acceptance rules](#engineering-and-system-wide-acceptance-guidelines) pass. The project is **delivery-ready** only after testing-framework, independent environment, deployment, administrator provisioning and documentation obligations in [Delivery readiness](#delivery-readiness) are also satisfied.
 
-**Plan structure:** A–F are the only application work groups. Architecture, tests, system acceptance and release gates are governing conditions, **not additional application phases**. This document replaces all competing TP/P/WP project-plan numbering schemes.
-
-## A — Reservations
-
-**Owners and responsibilities**
-- `ReservationFilterComponent`: search criteria, reservation results and opening the original modal.
-- `ReservationFormComponent`: original fields, validation, selected table IDs and submit event.
-- `ReservationAddComponent`: create reservation; close modal on confirmed success.
-- `ReservationEditComponent`: update reservation; close modal on confirmed success.
-- `ReservationService`: defined booking, availability and table suggestion operations.
-- Reusable canvas (where layout exists): render tables and emit selection only; **no booking business logic**.
-
-**Required work**
-- [ ] Preserve the existing **Add / Edit / Details** modal and interaction model, including guest name, number of guests, date, start/end times, table selection, Cancel and Add/Save actions. Confirm Delete and cancellation behavior in the surrounding existing workflow.
-- [ ] Remove mandatory `getLayoutWithId(1)` from booking; provide a working table-list fallback when no Floorplan exists.
-- [ ] Replace file-level `let component` with instance-safe event handling.
-- [ ] Apply form values before triggering availability recalculations; correct first and subsequent RxJS filter emissions.
-- [ ] Replace the one-millisecond clock refresh with a controlled interval and cleanup; dispose of subscriptions, canvas handlers and timers on modal close.
-- [ ] Distinguish selected, suggested, reserved and inactive table states; retain form and selections after unsuccessful submissions.
-- [ ] Verify Add, Edit, Details, Cancel and Delete in real browser workflows, with/without layout and with validation/conflict/failure cases.
-
-**Acceptance:** Existing modal remains intact; booking works without Floorplan; all user workflows and error recovery work; selection/availability is correct; no UI state leaks or unwanted dependencies.
-
-## B — Tables and reservation availability
-
-**Required work**
-- [ ] Replace `SimpleRestaurantTableService` → concrete `SimpleReservationService` coupling with an explicit service contract and one-way dependencies.
-- [ ] Keep authoritative booking decisions, table availability and suggestions in Spring Boot. Migrate suggestion ownership into the reservation capability while preserving API compatibility.
-- [ ] Make distance/geometric suggestions safe when coordinates are missing, with results consistent with booking validation.
-- [ ] Prevent table deactivation from silently deleting future reservations. Reject an unsafe deactivation pending explicit reassignment or cancellation.
-- [ ] Return a defined deactivation-impact response so Angular does not independently implement booking rules.
-- [ ] Verify table capacity, conflicting/overlapping intervals, multi-table scenarios, simultaneous booking and deletion/deactivation effects using isolated PostgreSQL-backed tests and browser/API cases.
-
-**Acceptance:** No reservation is lost silently; table lifecycle rules and suggestions match authoritative booking validation; backend capabilities have consistent ownership and explicit contracts.
-
-## C — Floorplan
-
-**Target responsibilities**
-- `FloorLayoutComponent`: room layout editing and table placement.
-- `TableComponent`: table properties and lifecycle interaction.
-- `CanvasControlsService`: Fabric controls and graphical interaction.
-- `FloorLayoutService`: existing layout API.
-- Reusable canvas: visual geometry and statuses only.
-
-**Required work**
-- [ ] Restore the existing **Save Layout** interaction through the existing API.
-- [ ] Use `Table.id` as canonical identity; `tableNum` is display only. Keep graphical and backend table identity consistent.
-- [ ] Define explicit serialization/deserialization of graphical objects and one authoritative position per table; preserve geometry separately from booking availability.
-- [ ] Provide deterministic fallback positions when coordinates do not exist.
-- [ ] Verify **save → reload → edit → save again**, including compatibility with existing layouts.
-- [ ] Prevent duplicate canvas objects, release Fabric resources on destruction, and verify graphical update/selection behavior.
-- [ ] Integrate reserved, available, selected and inactive table displays with Reservations **without** giving Floorplan authority over availability.
-
-**Acceptance:** Editing and persistence work reliably; graphical identity and position are stable; visualization follows real booking state while Reservations remain usable without any saved layout.
-
-## D — Shared API contracts
-
-**Required work**
-- [ ] Stop exposing `Set<RestaurantTable>` (backend domain entities) through `ReservationDto`; introduce a defined table-reference or table-summary DTO, with backward-compatible migration.
-- [ ] Define canonical table ID vs display number consistently in Angular and Spring Boot.
-- [ ] Standardize reservation time ranges and Europe/Vienna date handling.
-- [ ] Standardize validation, authorization failures, structured API errors and client-side error interpretation.
-- [ ] Specify empty responses and absent optional visualization data without impacting booking functionality.
-- [ ] Verify frontend/backend DTO compatibility and contract regressions at affected API boundaries.
-
-**Acceptance:** Clients and server agree on identity, data types, time, errors and optional data; API migration preserves supported existing workflows.
-
-## E — Users, Authentication, Dishes and Messages
-
-**Required work**
-- [ ] **Authentication:** null-safe handling of invalid token expiry and reliable session-state restoration.
-- [ ] **Users:** consistent frontend route and UI authorization without weakening backend role/security enforcement.
-- [ ] **Dishes:** show Add/Edit/Delete controls according to actual permissions; enforce authorization on the server.
-- [ ] **Dishes:** update feature state after creation without forcing full application reload.
-- [ ] **Messages:** clear input only after the asynchronous create operation succeeds; retain the message on failure.
-- [ ] **Shared errors:** normalize error presentation instead of assuming a fixed nested error shape; provide meaningful, human-readable UI errors.
-- [ ] Verify administrator/waiter permissions, blocked/invalid sessions, form errors and actual authenticated UI flows.
-
-**Acceptance:** Correct authorized behavior, consistent role-aware UI and backend security, retained data after failures, no unnecessary reload or new cross-feature dependencies.
-
-## F — Billing
-
-**Required work**
-- [ ] Preserve the existing `BillingAddComponent` checkout modal, dish selection, quantities and idempotent billing semantics.
-- [ ] Replace passing the full reservation object with **minimal billing context**; coordinate the modal transition at the top-level workflow, not through reservation-form internals.
-- [ ] Verify identical idempotency key **and request body** across retries, including concurrent duplicates.
-- [ ] Verify authoritative catalogue pricing (never trust client-supplied prices), totals, rounding and invoice number integrity.
-- [ ] Verify stored invoice records, invoice PDF generation/content and retrieval, with access-control checks.
-- [ ] Verify complete reservation-to-checkout browser workflow, retry/failure recovery, invoice visibility and authorization.
-
-**Acceptance:** Checkout works end-to-end through existing UI and backend, preserving correct totals, idempotency and invoice data, without unnecessary coupling to reservation implementation.
-
-## Engineering and system-wide acceptance guidelines
-
-These apply to **every A–F group**, not as competing plan phases.
-
-### Architectural boundaries
-
-- Preserve the existing modular architecture and user interactions; no unrelated feature expansion, mandatory new layer, microservice extraction or database redesign.
-- Angular components own presentation and local UI interaction; feature services own typed API calls; Spring REST DTOs validate/map transport; backend service contracts/implementations own business operations.
-- Booking and table lifecycle decisions belong in Spring Boot. Floorplan supplies geometry; Billing owns checkout calculations. Cross-feature operations have **one** authoritative owner.
-- Enforce dependency reduction: `ReservationFilter` and `ReservationForm` must not directly own FloorLayout/Fabric/Table internals; `FloorLayoutComponent` must not own ReservationService; `TableComponent` uses table lifecycle API; `SimpleRestaurantTableService` uses a service interface; `BillingAddComponent` accepts minimal context; `ReservationDto` uses dedicated transport references.
-- Establish automated **Angular and Java application-module architectural guards**. Existing external test-harness dependency checks alone do not prove application boundaries.
-
-### Implementation and verification policy
-
-1. **Baseline and test audit:** inventory current source, integration points, existing tests and intended requirements. Identify wrong, missing or misleading assertions rather than taking all green tests at face value.
-2. **Reproduce first:** for a confirmed defect, capture expected vs observed behavior and write a regression that fails before the correction wherever feasible.
-3. **Smallest justified correction:** preserve unrelated code, persistent storage, user interaction and public API compatibility.
-4. **Verify after each component change:** targeted tests, required complete existing regression suites, backend/frontend integration, real browser cases when applicable, error/negative behavior, architectural guards and affected persistence constraints.
-5. **Explicit GO / NO-GO:** no group is accepted on test count alone. Record checked requirement, exact revision, job/run, scenario, result and remaining risk. Failed or unexecuted mandatory verification = **NO-GO**.
-6. **Cross-component acceptance:** test A–F together: real browser workflows, authentication/authorization, concurrent booking/checkout, error recovery, serialization, migrations, data integrity, role separation and graphical integration.
-7. **Safe infrastructure:** maintain the current protected OCI workspace and application slots; preserve both persistent database volumes. Destructive integration/recovery tests run **only** on genuinely new, marker/owner-verified disposable environments with guarded cleanup. No broad host/Docker/SSH bypass, no secrets in logs.
-8. **Publication and deployment:** source code is locally developed/tested on the existing branch; Git publication, merge and production deployments require separate authorization. Completion of local acceptance does not imply Azure staging/production approval.
-
-### System acceptance gate
-
-- [ ] A–F requirements and all architectural dependency guards accepted.
-- [ ] Existing backend, Angular, framework, API and Selenium suites pass; coverage has been audited for correctness, not merely count.
-- [ ] Real authenticated browser workflows, screenshots and negative/error cases accepted across all modules.
-- [ ] Concurrency, authorization, idempotency, invoice integrity and table lifecycle verified on isolated test data.
-- [ ] Existing deployment health, PostgreSQL volume identity and preservation checked non-destructively; disposable backup/restore and recovery obligations verified.
-- [ ] Reviewable evidence and remaining-risk disposition exist for each acceptance criterion.
-
-## Delivery readiness
-
-Delivery work is **not another component plan** and must not be confused with A–F application defects.
-
-### Testing and environment
-- [ ] Confirm reproducible and isolated testing framework, including actual API/browser suites, safe ownership checks and repeatable cleanup.
-- [ ] Validate supported local **Windows** execution or explicitly record a supported-platform decision and limitation.
-- [ ] Complete the legacy-to-current testing-framework cutover, removing duplicated execution routes only after parity and safety verification.
-
-### Deployment and operations
-- [ ] Verify production-safe first-administrator provisioning without insecure default credentials.
-- [ ] Verify Azure backend authentication/credentials for deployment.
-- [ ] Verify frontend deployment configuration and frontend-to-backend API routing on Azure.
-- [ ] Complete **independent staging acceptance** with controlled test data, runtime/health, role workflows, persistence and recovery as applicable.
-- [ ] Authorize production release separately; local acceptance is **not** release authorization.
-
-### Documentation and handover
-- [ ] Update component documentation to match verified current behavior and contracts.
-- [ ] Capture genuine, representative application screenshots after visual acceptance; avoid credentials or personal data.
-- [ ] Preserve reproducible setup/test instructions, decisions, known limitations and operational handover evidence.
-
-## Verified evidence currently available
-
-The following is a **historical evidence snapshot**, not acceptance of unchecked items. Because the active OCI working copy contains commits not published on GitHub, **the repository's default branch may not yet contain these fixes**.
-
-- **Latest backend:** isolated PostgreSQL-backed Java suite **236/236 passed**, OCI job `1f7ff3b582e64eb195809f7bd257833a`; latest local OCI commit `e8ab3d72ad8afe4425f22cb8fe2a64112321d011` (not pushed).
-- **Browser/API:** **27/27** real disposable end-to-end tests passed, job `164e735c9d214a61a9eb3f4eba1c379e`, run `tfas-852be4558fa59468`, with verified disposal. This includes administrator/waiter reservation CRUD.
-- **Reservations:** POST mapping, no-Floorplan booking/table selection and concurrency checks have targeted test evidence; full modal architectural and lifecycle acceptance remains outstanding.
-- **Billing:** server-authoritative dish prices, idempotency/invoice storage and parsed invoice PDF text tested; comprehensive frontend checkout/coupling acceptance remains outstanding.
-- **Earlier baseline:** Angular 66/66 tests; Java 226/226 and Python framework 82/82 plus 97 subtests were earlier snapshots and must not be presented as the newest full-suite results.
-- **Not yet accepted:** original contract/architecture target list, safe table deactivation, full Floorplan editor save/reload/lifecycle, all E corrections, complete billing UI integration, Windows/cutover, independent recovery/redeploy evidence, Azure/staging release gates and documentation.
-
-**Status maintenance:** Update checkboxes only when the stated criterion is fully accepted. Append concise, date-stamped evidence here rather than rewriting the stable scope or creating parallel plans. The next work item is selected from unaccepted requirements considering prerequisites: first shared contract/architecture guards, then table lifecycle protection and remaining reservation acceptance; Floorplan and the E modules can proceed once their shared prerequisites are met.
-
-## Application overview and technical documentation
-
-The application is a service operations management system with an Angular frontend, Spring Boot REST backend, PostgreSQL/Flyway storage, role-based access, reservations, tables/Floorplan, dishes, messaging and billing.
-
-### Technology stack
+## Technology stack
 
 | Area | Technologies |
 | --- | --- |
-| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, Hibernate, Maven |
-| Frontend | Angular, TypeScript, Bootstrap, graphical layout libraries |
-| Data | PostgreSQL, Flyway |
-| Infrastructure | Docker/Compose, Nginx, GitHub Actions |
-| Testing | JUnit, pytest, Selenium/Chromium |
+| Backend | <img alt="Java 21" src="https://img.shields.io/badge/Java%2021-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=openjdk&logoColor=FFFFFF"> <img alt="Spring Boot 3.4.5" src="https://img.shields.io/badge/Spring%20Boot%203.4.5-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=springboot&logoColor=6DB33F"> <img alt="Spring Security" src="https://img.shields.io/badge/Spring%20Security-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=springsecurity&logoColor=6DB33F"> <img alt="Spring Data JPA" src="https://img.shields.io/badge/Spring%20Data%20JPA-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=spring&logoColor=6DB33F"> <img alt="Hibernate" src="https://img.shields.io/badge/Hibernate-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=hibernate&logoColor=BCAE79"> <img alt="Apache Maven" src="https://img.shields.io/badge/Apache%20Maven-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=apachemaven&logoColor=C71A36"> |
+| Frontend | <img alt="Angular 19" src="https://img.shields.io/badge/Angular%2019-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=angular&logoColor=DD0031"> <img alt="TypeScript 5.4" src="https://img.shields.io/badge/TypeScript%205.4-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=typescript&logoColor=3178C6"> <img alt="HTML5" src="https://img.shields.io/badge/HTML5-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=html5&logoColor=E34F26"> <img alt="Bootstrap 5.3" src="https://img.shields.io/badge/Bootstrap%205.3-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=bootstrap&logoColor=7952B3"> <img alt="GoJS 3" src="https://img.shields.io/badge/GoJS%203-24292F?style=flat-square&labelColor=24292F&color=24292F"> |
+| Data | <img alt="PostgreSQL 15.2" src="https://img.shields.io/badge/PostgreSQL%2015.2-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=postgresql&logoColor=4169E1"> <img alt="Flyway 10.10.0" src="https://img.shields.io/badge/Flyway%2010.10.0-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=flyway&logoColor=F15A5B"> |
+| Infrastructure | <img alt="Docker" src="https://img.shields.io/badge/Docker-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=docker&logoColor=2496ED"> <img alt="Nginx" src="https://img.shields.io/badge/Nginx-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=nginx&logoColor=28B75D"> <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=githubactions&logoColor=2088FF"> |
+| Testing | <img alt="JUnit" src="https://img.shields.io/badge/JUnit-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=junit5&logoColor=25A162"> <img alt="pytest" src="https://img.shields.io/badge/pytest-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=pytest&logoColor=0A9EDC"> <img alt="Selenium" src="https://img.shields.io/badge/Selenium-24292F?style=flat-square&labelColor=24292F&color=24292F&logo=selenium&logoColor=43B02A"> |
 
-### Runtime architecture
+## System architecture
 
-![Restaurant Service System runtime architecture](docs/assets/restaurant-service-architecture.png)
+<picture>
+  <img src="docs/assets/restaurant-service-architecture.png" width="700" alt="Restaurant Service System runtime architecture">
+</picture>
 
-### Getting started
+## Getting started
 
 Install Docker with Compose support. From the repository root:
 
@@ -196,13 +38,20 @@ cp .env.example .env
 docker compose --env-file .env up --build -d
 ```
 
-Open <http://localhost:4200>. Stop with `docker compose --env-file .env down`; the PostgreSQL volume is retained. The `prod` profile does not seed an initial administrator account. See [local setup](docs/development/local-setup.md).
+Open <http://localhost:4200>. Stop the services with `docker compose --env-file .env down`; the PostgreSQL volume is retained.
 
-### Existing reference documentation (technical, not additional plans)
+The `prod` profile does not seed an initial administrator account. See [local setup](docs/development/local-setup.md) for provisioning requirements and safe development profiles.
 
-- [Architecture overview](docs/architecture/application-overview.md)
-- [Development/local setup](docs/development/local-setup.md)
-- [Testing and verification](docs/architecture/test-framework-developer-verification.md)
-- [Reservation-to-invoice workflow](docs/usage/reservation-to-invoice.md)
-- [Production release requirements](docs/production-release.md)
-- [Documentation index](docs/README.md)
+## Testing
+
+GitHub Actions runs backend, frontend and disposable integration checks. External API and browser tests use pytest and Selenium. See [developer verification](docs/architecture/test-framework-developer-verification.md) and [GitHub Actions](https://github.com/amer-alkojjeh/restaurant-service-system/actions).
+
+CI results do not establish acceptance of an independently deployed staging or production environment.
+
+## Documentation
+
+| Engineering | Operations |
+| --- | --- |
+| [Documentation index](docs/README.md) | [Local setup](docs/development/local-setup.md) |
+| [Application architecture](docs/architecture/application-overview.md) | [Reservation-to-invoice workflow](docs/usage/reservation-to-invoice.md) |
+| [Testing and verification](docs/architecture/test-framework-developer-verification.md) | [Release requirements](docs/production-release.md) |
