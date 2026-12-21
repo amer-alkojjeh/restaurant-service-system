@@ -146,6 +146,18 @@
 - **Application commits in OCI** may not be pushed to GitHub; do not interpret this documentation commit as publishing those code changes.
 - This file is a **working plan and historical progress record**, not a substitute for inspecting the current code, executing a required test or obtaining explicit release authorization.
 
+## 9A. B4 retry — 21 December 2026
+
+**Executed:** Dedicated OCI `restaurant-test-e2e` with `profile=web`, job `daabe7b9f34943ea831a1a898945ab7a`, run `tfas-6baf849fb84cf1ce`.
+
+- Dedicated disposable PostgreSQL, Flyway migrations 1–3, frontend and backend readiness, DB identity marker: **PASS**.
+- **25/27 E2E tests passed; two failed**: administrator and waiter reservation-modal create/edit/delete workflows, both at reservation creation.
+- Browser request was `POST /api/v1/reservations/` → **HTTP 405**.
+- Inspected current Angular source `frontend/src/app/services/reservation.service.ts`: `createReservation` posts to `reservationBaseUri` **without slash**. Inspected Spring `ReservationEndpoint.java`: `@PostMapping({"", "/"})` permits both mappings.
+- The runner's diagnostic JavaScript bundle still posts to `reservationBaseUri + "/"`, unlike current source. **Build/source mismatch is strongly indicated; exact underlying staging mechanism not yet proven.** Do not modify known-correct source merely to make the stale bundle pass. Investigate how the runner selects/builds frontend and backend images, then retry with verified fresh source artifacts.
+- **Scoped disposable cleanup verified** by runner. Live application slots and persistent volumes were not used.
+- **B4 acceptance: NO-GO;** do not treat 25 passing tests as B4 acceptance, and do not claim today's change passed the PostgreSQL-backed suite.
+
 ## 10. Next practical action
 
 **Continue B.** The current inspected backend deactivation path still deletes future single-table reservations, contradicting B acceptance. Change that behavior only with focused negative regression evidence and preserved booking history, then finish the remaining service/response obligations.
