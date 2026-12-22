@@ -17,7 +17,7 @@
 | **Preparation — Protected verification infrastructure** | Ensure backend, frontend and disposable API/browser regression tests run safely on existing OCI infrastructure. Preserve persistent database volumes and application slots. | Substantial work completed; test runs recorded below. |
 | **A — Reservations** | Correct and verify existing Add/Edit/Details/Cancel/Delete workflows, booking without saved Floorplan, form state, selection, filtering and lifecycle. | Core Create/Edit/Delete workflows implemented and E2E tested; exhaustive A acceptance not established. |
 | **B — Tables and availability** | Service boundaries, backend availability and suggestions, null-coordinate handling, safe table lifecycle and frontend response. | **GO — B1–B6 implemented and verified on disposable backend, Angular and E2E runs (21 Dec 2026).** |
-| **C — Floorplan** | Restore graphical editing, Save, serialization, reload, table identity and positioning; dispose graphical resources correctly. | Full acceptance not established. |
+| **C — Floorplan** | Restore graphical editing, Save, serialization, reload, table identity and positioning; dispose graphical resources correctly. | **In progress; NO-GO.** Existing save/reload and stable-ID code reviewed; two save/refresh edge cases fixed, 72 Angular tests passed, but fresh-build E2E is 26/29 with floorplan drag and two reservation UI failures. |
 | **D — Shared API contracts** | Align Angular and Spring Boot DTOs, table identity, time, validation and errors. | Reservation POST mapping corrected; broader contract status not established. |
 | **E — Users / Authentication / Dishes / Messages** | Repair identified feature-specific authorization, UI-state and error handling problems. | Authenticated admin/waiter reservation workflows exercised; feature-specific acceptance not established. |
 | **F — Billing** | Preserve existing checkout UI, reduce cross-feature coupling, verify idempotency, pricing, totals, invoices and PDF. | Backend pricing, invoice persistence and PDF text tests passed; UI integration acceptance not established. |
@@ -204,8 +204,24 @@
 - Final targeted + full browser/API E2E `restaurant-test-e2e 055b3287831f419786481b2608463e22`: OCI job `a5504658efcb4a8887b782f3a2a85a70`, disposable run `tfas-4748db44d390320d`, **28/28 passed, exit 0**. Verified browser conflict message, server impact ID, navigation to the resolution page, and persisted booking/table unchanged. Private PostgreSQL/Flyway/database marker checks passed; scoped disposable cleanup verified.
 - **Decision: Step B GO — B1/B2/B3/B4/B5/B6 regression and integration acceptance achieved against fresh isolated build.** This is **not deployment acceptance**. No live application slot was modified, no persistent volume touched and no application source changes committed or pushed; only working-plan documentation was updated on GitHub.
 
+## 9F. Step C partial work and failed acceptance gate — 22 December 2026
+
+**Existing functionality inspected in OCI workspace:** `FloorLayoutComponent` already implements editable Fabric table groups, `tableId = table.id` (not display number), serialized `tablePositions`, preservation of legacy layout JSON fields, current-layout GET, create/patch, dirty state, redraw with canvas clear, and Fabric disposal on destroy. Corresponding Angular tests already existed. Do not replace these with the old canvas baseline or reimplement completed features.
+
+**Targeted changes made in OCI workspace (uncommitted, undeployed):**
+- `floor-layout.component.ts`: Save captures submitted table positions and keeps the editor dirty when coordinates change while the save request is in flight; on table refresh, positions of deleted table IDs are removed, while surviving table positions are retained.
+- `floor-layout.component.spec.ts`: Added tests for movement during pending save and stale position pruning while preserving unrelated/legacy JSON content.
+- `reservation-form.component.ts`: Changed floorplan lookup from hard-coded `getLayoutWithId(1)` to `getCurrentLayout()`, preserving the existing list-selection fallback when no usable graphical plan exists. Updated the corresponding Angular test mock.
+- Existing `tests/external/browser/test_floorplan_persistence.py` already exercises real browser dragging, save and reload; did not overwrite that file because it was present. A small diagnostic-only change in `test_reservation_ui.py` retains screenshot evidence in artifacts while avoiding a huge inline base64 error.
+  
+**Verification evidence:**
+- OCI `restaurant-test-angular` job `0336085e68be49a6b01d730a62cba7af`: **72/72 Chrome Headless tests passed, exit 0** (after current-layout lookup change).
+- Fresh isolated build job `8ca8a20b6b134f7cb7d1197d68ec491d` succeeded, revision `2aa08566d4d4142773603abdbffc716435356cff693cbbabd88c31ad802f9bee`.
+- Fresh-build full `restaurant-test-e2e 8ca8a20b6b134f7cb7d1197d68ec491d` job `ca8075fc01fb47358ebeb951731f294d`: **26 passed, 3 failed**; failures in real floorplan drag/save/reload and admin/waiter reservation-modal create/edit/delete workflows. Diagnostic rerun `924a047a593c4b73977e2aa0e051212b` gave the **same 26/29**. Private PostgreSQL/Flyway/database marker succeeded; scoped disposable cleanup verified. Do not claim Step C regression acceptance or assign the reservation failures to a specific cause without additional evidence.
+- **Decision: Step C NO-GO / partial implementation.** First investigate the floorplan browser failure and the apparent interaction with reservation-modal behavior when a persisted floorplan exists. Preserve working Step A/B functionality and the old/current workspace, do not modify live slots or persistent volumes; do not stage/commit/push application changes until accepted.
+
 ## 10. Next practical action
 
-**Step B GO. Continue to Step C (Floorplan)** after reviewing existing code and prior test evidence: canvas save/reload/geometry, persistent table IDs and Fabric resource lifecycle. Do not repeat already verified B changes or prematurely reopen A. Keep source changes in OCI workspace until an explicit source commit/push is requested.
+**Continue Step C NO-GO investigation:** isolate the real-browser floorplan save/drag/reload failure and regression to reservation modal after a saved floorplan exists, then fix only confirmed defects and rerun full Angular, backend (if changed), and fresh-build disposable E2E. Do not claim GO from unit tests alone. Step B remains accepted; don't reopen it without new evidence.
 
 **Do not reopen A or introduce a new implementation phase solely because today's replacement checklist marked an old task unchecked.**
