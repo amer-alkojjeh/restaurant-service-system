@@ -31,9 +31,11 @@ class RestaurantTableRepositoryTest {
             .withPosDescription("somewhere over the rainbow")
             .build();
 
-        restaurantTableRepository.save(table);
-
-        assertEquals(restaurantTableRepository.findAll().size(), 1);
-        assertNotNull(restaurantTableRepository.findById(1L));
+        RestaurantTable saved = restaurantTableRepository.saveAndFlush(table);
+        
+        assertEquals(
+            saved.getId(),
+            restaurantTableRepository.findById(saved.getId()).orElseThrow().getId()
+        );
     }
 }
